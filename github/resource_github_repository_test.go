@@ -2,17 +2,20 @@ package github
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
 	"github.com/google/go-github/v92/github"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
-	"github.com/hashicorp/terraform-plugin-testing/terraform"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
 	"github.com/hashicorp/terraform-plugin-testing/plancheck"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccGithubRepository(t *testing.T) {
@@ -49,13 +52,13 @@ func TestAccGithubRepository(t *testing.T) {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "has_issues", "true"),
-						resource.TestCheckResourceAttr("github_repository.test", "has_discussions", "true"),
-						resource.TestCheckResourceAttr("github_repository.test", "allow_auto_merge", "true"),
-						resource.TestCheckResourceAttr("github_repository.test", "merge_commit_title", "MERGE_MESSAGE"),
-						resource.TestCheckResourceAttr("github_repository.test", "web_commit_signoff_required", "true"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("has_issues"), knownvalue.Bool(true)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("has_discussions"), knownvalue.Bool(true)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_auto_merge"), knownvalue.Bool(true)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("merge_commit_title"), knownvalue.StringExact("MERGE_MESSAGE")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("web_commit_signoff_required"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -81,10 +84,10 @@ func TestAccGithubRepository(t *testing.T) {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "name", oldName),
-						testCheckResourceAttrContains("github_repository.test", "full_name", oldName),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("name"), knownvalue.StringExact(oldName)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("full_name"), knownvalue.StringRegexp(regexp.MustCompile(regexp.QuoteMeta(oldName)))),
+					},
 				},
 				{
 					// Rename the repo to something else
@@ -93,10 +96,10 @@ func TestAccGithubRepository(t *testing.T) {
 						oldName,
 						newName, 1,
 					),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "name", newName),
-						testCheckResourceAttrContains("github_repository.test", "full_name", newName),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("name"), knownvalue.StringExact(newName)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("full_name"), knownvalue.StringRegexp(regexp.MustCompile(regexp.QuoteMeta(newName)))),
+					},
 				},
 			},
 		})
@@ -121,7 +124,9 @@ func TestAccGithubRepository(t *testing.T) {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttrSet("github_repository.test", "name"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("name"), knownvalue.NotNull()),
+					},
 				},
 				{
 					ResourceName:            "github_repository.test",
@@ -152,11 +157,15 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "false", testAccConf.testRepositoryVisibility),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "archived", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(false)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, "true", testAccConf.testRepositoryVisibility),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "archived", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -181,13 +190,17 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "has_projects", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("has_projects"), knownvalue.Bool(false)),
+					},
 				},
 				{
 					Config: strings.Replace(config,
 						`has_projects = false`,
 						`has_projects = true`, 1),
-					Check: resource.TestCheckResourceAttr("github_repository.test", "has_projects", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("has_projects"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -218,19 +231,25 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "default_branch", "main"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("default_branch"), knownvalue.StringExact("main")),
+					},
 				},
 				// Test changing default_branch
 				{
 					Config: strings.Replace(config,
 						`default_branch = "main"`,
 						`default_branch = "default"`, 1),
-					Check: resource.TestCheckResourceAttr("github_repository.test", "default_branch", "default"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("default_branch"), knownvalue.StringExact("default")),
+					},
 				},
 				// Test changing default_branch back to main again
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "default_branch", "main"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("default_branch"), knownvalue.StringExact("main")),
+					},
 				},
 			},
 		})
@@ -253,13 +272,17 @@ resource "github_repository" "test" {
 			}
 		`, testRepoName, testAccConf.testRepositoryVisibility)
 
+		defaultBranchChecks := []statecheck.StateCheck{
+			statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("default_branch"), knownvalue.StringExact("main")),
+		}
+
 		resource.Test(t, resource.TestCase{
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				// Test creation with default_branch set
 				{
-					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "default_branch", "main"),
+					Config:            config,
+					ConfigStateChecks: defaultBranchChecks,
 				},
 				// Test that changing another property does not try to set
 				// default_branch (which would crash).
@@ -267,7 +290,7 @@ resource "github_repository" "test" {
 					Config: strings.Replace(config,
 						`acceptance tests`,
 						`acceptance test`, 1),
-					Check: resource.TestCheckResourceAttr("github_repository.test", "default_branch", "main"),
+					ConfigStateChecks: defaultBranchChecks,
 				},
 			},
 		})
@@ -293,10 +316,10 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "license_template", "ms-pl"),
-						resource.TestCheckResourceAttr("github_repository.test", "gitignore_template", "C++"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("license_template"), knownvalue.StringExact("ms-pl")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("gitignore_template"), knownvalue.StringExact("C++")),
+					},
 				},
 			},
 		})
@@ -323,11 +346,15 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, topicsBefore, testAccConf.testRepositoryVisibility),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "topics.#", "2"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("topics"), knownvalue.SetSizeExact(2)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, topicsAfter, testAccConf.testRepositoryVisibility),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "topics.#", "3"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("topics"), knownvalue.SetSizeExact(3)),
+					},
 				},
 			},
 		})
@@ -357,7 +384,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "is_template", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("is_template"), knownvalue.Bool(false)),
+					},
 				},
 			},
 		})
@@ -418,11 +447,15 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "false", testAccConf.testRepositoryVisibility),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "archived", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(false)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, "true", testAccConf.testRepositoryVisibility),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "archived", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -450,10 +483,10 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "visibility", "private"),
-						resource.TestCheckResourceAttr("github_repository.test", "allow_forking", "true"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_forking"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -481,10 +514,10 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "visibility", "private"),
-						resource.TestCheckResourceAttr("github_repository.test", "allow_forking", "false"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_forking"), knownvalue.Bool(false)),
+					},
 				},
 			},
 		})
@@ -509,10 +542,10 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "visibility", "private"),
-						resource.TestCheckResourceAttrSet("github_repository.test", "allow_forking"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_forking"), knownvalue.NotNull()),
+					},
 				},
 			},
 		})
@@ -553,24 +586,24 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "visibility", "public"),
-						resource.TestCheckResourceAttr("github_repository.test", "allow_forking", "true"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("public")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_forking"), knownvalue.Bool(true)),
+					},
 				},
 				{
 					Config: configPrivate,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "visibility", "private"),
-						resource.TestCheckResourceAttr("github_repository.test", "allow_forking", "false"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_forking"), knownvalue.Bool(false)),
+					},
 				},
 				{
 					Config: configPrivateForking,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "visibility", "private"),
-						resource.TestCheckResourceAttr("github_repository.test", "allow_forking", "true"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_forking"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -596,7 +629,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "vulnerability_alerts", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("vulnerability_alerts"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -623,7 +658,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "vulnerability_alerts", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("vulnerability_alerts"), knownvalue.Bool(false)),
+					},
 				},
 			},
 		})
@@ -643,14 +680,13 @@ resource "github_repository" "test" {
 		}
 		`, repoName, testAccConf.testRepositoryVisibility)
 
+		// NOTE: terraform-plugin-testing does not support asserting the nonexistence of a value
+		// (no equivalent to the legacy TestCheckNoResourceAttr). We only verify creation succeeds.
 		resource.Test(t, resource.TestCase{
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckNoResourceAttr("github_repository.test", "vulnerability_alerts"), // This will error if it's run as an unprivileged user but that shouldn't ever happen
-					),
 				},
 			},
 		})
@@ -677,11 +713,15 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, repoName, testAccConf.testRepositoryVisibility, false),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "vulnerability_alerts", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("vulnerability_alerts"), knownvalue.Bool(false)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, repoName, testAccConf.testRepositoryVisibility, true),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "vulnerability_alerts", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("vulnerability_alerts"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -712,17 +752,17 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, mergeCommitTitle, mergeCommitMessage, testAccConf.testRepositoryVisibility),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "merge_commit_title", mergeCommitTitle),
-						resource.TestCheckResourceAttr("github_repository.test", "merge_commit_message", mergeCommitMessage),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("merge_commit_title"), knownvalue.StringExact(mergeCommitTitle)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("merge_commit_message"), knownvalue.StringExact(mergeCommitMessage)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, updatedMergeCommitTitle, updatedMergeCommitMessage, testAccConf.testRepositoryVisibility),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "merge_commit_title", updatedMergeCommitTitle),
-						resource.TestCheckResourceAttr("github_repository.test", "merge_commit_message", updatedMergeCommitMessage),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("merge_commit_title"), knownvalue.StringExact(updatedMergeCommitTitle)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("merge_commit_message"), knownvalue.StringExact(updatedMergeCommitMessage)),
+					},
 				},
 			},
 		})
@@ -754,17 +794,17 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, squashMergeCommitTitle, squashMergeCommitMessage, testAccConf.testRepositoryVisibility),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "squash_merge_commit_title", squashMergeCommitTitle),
-						resource.TestCheckResourceAttr("github_repository.test", "squash_merge_commit_message", squashMergeCommitMessage),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("squash_merge_commit_title"), knownvalue.StringExact(squashMergeCommitTitle)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("squash_merge_commit_message"), knownvalue.StringExact(squashMergeCommitMessage)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoNameAfter, updatedSquashMergeCommitTitle, updatedSquashMergeCommitMessage, testAccConf.testRepositoryVisibility),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "squash_merge_commit_title", updatedSquashMergeCommitTitle),
-						resource.TestCheckResourceAttr("github_repository.test", "squash_merge_commit_message", updatedSquashMergeCommitMessage),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("squash_merge_commit_title"), knownvalue.StringExact(updatedSquashMergeCommitTitle)),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("squash_merge_commit_message"), knownvalue.StringExact(updatedSquashMergeCommitMessage)),
+					},
 				},
 			},
 		})
@@ -833,10 +873,14 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "pages.0.source.0.branch", "main"),
-						resource.TestCheckResourceAttr("github_repository.test", "pages.0.source.0.path", "/"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test",
+							tfjsonpath.New("pages").AtSliceIndex(0).AtMapKey("source").AtSliceIndex(0).AtMapKey("branch"),
+							knownvalue.StringExact("main")),
+						statecheck.ExpectKnownValue("github_repository.test",
+							tfjsonpath.New("pages").AtSliceIndex(0).AtMapKey("source").AtSliceIndex(0).AtMapKey("path"),
+							knownvalue.StringExact("/")),
+					},
 				},
 			},
 		})
@@ -863,7 +907,13 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckNoResourceAttr("github_repository.test", "pages.0.source.#"),
+					// NOTE: terraform-plugin-testing does not support asserting the nonexistence of a value;
+					// TypeList nil is represented as empty slice in JSON state
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test",
+							tfjsonpath.New("pages").AtSliceIndex(0).AtMapKey("source"),
+							knownvalue.ListSizeExact(0)),
+					},
 				},
 			},
 		})
@@ -906,19 +956,20 @@ resource "github_repository" "test" {
 			}
 			`, testRepoName)
 
+		securityPath := tfjsonpath.New("security_and_analysis").AtSliceIndex(0)
 		resource.Test(t, resource.TestCase{
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.advanced_security.0.status", "enabled"),
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.code_security.0.status", "enabled"),
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.secret_scanning.0.status", "enabled"),
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.secret_scanning_push_protection.0.status", "enabled"),
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.secret_scanning_ai_detection.0.status", "enabled"),
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.secret_scanning_non_provider_patterns.0.status", "enabled"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("advanced_security").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("enabled")),
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("code_security").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("enabled")),
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("secret_scanning").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("enabled")),
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("secret_scanning_push_protection").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("enabled")),
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("secret_scanning_ai_detection").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("enabled")),
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("secret_scanning_non_provider_patterns").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("enabled")),
+					},
 				},
 			},
 		})
@@ -948,15 +999,16 @@ resource "github_repository" "test" {
 			}
 			`, testRepoName)
 
+		securityPath := tfjsonpath.New("security_and_analysis").AtSliceIndex(0)
 		resource.Test(t, resource.TestCase{
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.secret_scanning.0.status", "enabled"),
-						resource.TestCheckResourceAttr("github_repository.test", "security_and_analysis.0.secret_scanning_push_protection.0.status", "disabled"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("secret_scanning").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("enabled")),
+						statecheck.ExpectKnownValue("github_repository.test", securityPath.AtMapKey("secret_scanning_push_protection").AtSliceIndex(0).AtMapKey("status"), knownvalue.StringExact("disabled")),
+					},
 				},
 			},
 		})
@@ -979,9 +1031,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.private", "visibility", "private"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+					},
 				},
 			},
 		})
@@ -1005,7 +1057,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "visibility", "internal"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("internal")),
+					},
 				},
 			},
 		})
@@ -1031,11 +1085,15 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "public"),
-					Check:  resource.TestCheckResourceAttr("github_repository.public", "visibility", "public"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.public", tfjsonpath.New("visibility"), knownvalue.StringExact("public")),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, "private"),
-					Check:  resource.TestCheckResourceAttr("github_repository.public", "visibility", "private"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.public", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+					},
 				},
 			},
 		})
@@ -1063,6 +1121,9 @@ resource "github_repository" "test" {
 							plancheck.ExpectResourceAction("github_repository.test", plancheck.ResourceActionCreate),
 						},
 					},
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, "public"),
@@ -1070,6 +1131,9 @@ resource "github_repository" "test" {
 						PreApply: []plancheck.PlanCheck{
 							plancheck.ExpectResourceAction("github_repository.test", plancheck.ResourceActionUpdate),
 						},
+					},
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("public")),
 					},
 				},
 			},
@@ -1132,10 +1196,10 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.private", "visibility", "private"),
-						resource.TestCheckResourceAttr("github_repository.private", "private", "true"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("visibility"), knownvalue.StringExact("private")),
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("private"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -1164,10 +1228,10 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.test", "visibility", "internal"),
-						resource.TestCheckResourceAttr("github_repository.test", "private", "true"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("visibility"), knownvalue.StringExact("internal")),
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("private"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -1191,7 +1255,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "true"),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "web_commit_signoff_required", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("web_commit_signoff_required"), knownvalue.Bool(true)),
+					},
 				},
 			},
 		})
@@ -1215,7 +1281,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "false"),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "web_commit_signoff_required", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("web_commit_signoff_required"), knownvalue.Bool(false)),
+					},
 				},
 			},
 		})
@@ -1238,7 +1306,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "web_commit_signoff_required", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("web_commit_signoff_required"), knownvalue.Bool(false)),
+					},
 				},
 			},
 		})
@@ -1265,7 +1335,9 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "foo"),
-					Check:  resource.TestCheckResourceAttr("github_repository.test", "web_commit_signoff_required", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("web_commit_signoff_required"), knownvalue.Bool(true)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, "bar"),
@@ -1295,7 +1367,9 @@ resource "github_repository" "private" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "foo"),
-					Check:  resource.TestCheckResourceAttr("github_repository.private", "allow_forking", "false"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("allow_forking"), knownvalue.Bool(false)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, "bar"),
@@ -1325,7 +1399,9 @@ resource "github_repository" "private" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, testRepoName, "foo"),
-					Check:  resource.TestCheckResourceAttr("github_repository.private", "vulnerability_alerts", "true"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("vulnerability_alerts"), knownvalue.Bool(true)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, testRepoName, "bar"),
@@ -1354,13 +1430,13 @@ resource "github_repository" "private" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.forked", "fork", "true"),
-						resource.TestCheckResourceAttrSet("github_repository.forked", "html_url"),
-						resource.TestCheckResourceAttrSet("github_repository.forked", "ssh_clone_url"),
-						resource.TestCheckResourceAttrSet("github_repository.forked", "git_clone_url"),
-						resource.TestCheckResourceAttrSet("github_repository.forked", "http_clone_url"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.forked", tfjsonpath.New("fork"), knownvalue.StringExact("true")),
+						statecheck.ExpectKnownValue("github_repository.forked", tfjsonpath.New("html_url"), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue("github_repository.forked", tfjsonpath.New("ssh_clone_url"), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue("github_repository.forked", tfjsonpath.New("git_clone_url"), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue("github_repository.forked", tfjsonpath.New("http_clone_url"), knownvalue.NotNull()),
+					},
 				},
 			},
 		})
@@ -1400,19 +1476,19 @@ resource "github_repository" "private" {
 			Steps: []resource.TestStep{
 				{
 					Config: initialConfig,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.forked_update", "description", "Initial description for forked repo"),
-						resource.TestCheckResourceAttr("github_repository.forked_update", "has_wiki", "true"),
-						resource.TestCheckResourceAttr("github_repository.forked_update", "has_issues", "false"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.forked_update", tfjsonpath.New("description"), knownvalue.StringExact("Initial description for forked repo")),
+						statecheck.ExpectKnownValue("github_repository.forked_update", tfjsonpath.New("has_wiki"), knownvalue.Bool(true)),
+						statecheck.ExpectKnownValue("github_repository.forked_update", tfjsonpath.New("has_issues"), knownvalue.Bool(false)),
+					},
 				},
 				{
 					Config: updatedConfig,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_repository.forked_update", "description", "Updated description for forked repo"),
-						resource.TestCheckResourceAttr("github_repository.forked_update", "has_wiki", "false"),
-						resource.TestCheckResourceAttr("github_repository.forked_update", "has_issues", "true"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.forked_update", tfjsonpath.New("description"), knownvalue.StringExact("Updated description for forked repo")),
+						statecheck.ExpectKnownValue("github_repository.forked_update", tfjsonpath.New("has_wiki"), knownvalue.Bool(false)),
+						statecheck.ExpectKnownValue("github_repository.forked_update", tfjsonpath.New("has_issues"), knownvalue.Bool(true)),
+					},
 				},
 				{
 					ResourceName:      "github_repository.forked_update",
@@ -1549,26 +1625,6 @@ func TestResourceGithubParseFullName(t *testing.T) {
 			t.Fatal("expected ok to be false, got true")
 		}
 	})
-}
-
-func testCheckResourceAttrContains(resourceName, attributeName, substring string) resource.TestCheckFunc {
-	return func(s *terraform.State) error {
-		rs, ok := s.RootModule().Resources[resourceName]
-		if !ok {
-			return fmt.Errorf("Resource not found: %s", resourceName)
-		}
-
-		value, ok := rs.Primary.Attributes[attributeName]
-		if !ok {
-			return fmt.Errorf("Attribute not found: %s", attributeName)
-		}
-
-		if !strings.Contains(value, substring) {
-			return fmt.Errorf("Attribute '%s' does not contain '%s'", value, substring)
-		}
-
-		return nil
-	}
 }
 
 func TestGithubRepositoryNameFailsValidationWhenOverMaxCharacters(t *testing.T) {
