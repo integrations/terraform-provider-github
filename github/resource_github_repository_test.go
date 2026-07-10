@@ -871,7 +871,7 @@ resource "github_repository" "test" {
 		})
 	})
 
-	t.Run("create a repository with go as primary_language", func(t *testing.T) {
+	t.Run("create_a_repository_with_go_as_primary_language", func(t *testing.T) {
 		t.Parallel()
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		testResourceName := fmt.Sprintf("%srepo-%s", testResourcePrefix, randomID)
