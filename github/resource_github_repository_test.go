@@ -7,7 +7,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/google/go-github/v92/github"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 
@@ -391,12 +390,9 @@ resource "github_repository" "test" {
 		t.Parallel()
 		skipUnlessHasOrgs(t)
 
-		template := mustCreateTestRepository(t, func(r *github.Repository) {
-			r.IsTemplate = new(true)
-		})
-
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		testRepoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
+		templateRepo := mustCreateTestRepository(t, withAsTemplate())
 
 		config := fmt.Sprintf(`
 resource "github_repository" "test" {
@@ -409,7 +405,7 @@ resource "github_repository" "test" {
     repository = "%s"
   }
 }
-`, testRepoName, testAccConf.testRepositoryVisibility, testAccConf.owner, template.GetName())
+`, testRepoName, testAccConf.testRepositoryVisibility, testAccConf.owner, templateRepo.GetName())
 
 		resource.Test(t, resource.TestCase{
 			ProviderFactories: providerFactories,
