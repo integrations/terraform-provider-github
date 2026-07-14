@@ -677,6 +677,11 @@ resource "github_repository" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
+					ConfigPlanChecks: resource.ConfigPlanChecks{
+						PreApply: []plancheck.PlanCheck{
+							plancheck.ExpectUnknownValue("github_repository.test", tfjsonpath.New("vulnerability_alerts")),
+						},
+					},
 				},
 			},
 		})
