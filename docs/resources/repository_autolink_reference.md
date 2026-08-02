@@ -39,11 +39,11 @@ resource "github_repository_autolink_reference" "autolink" {
 
 ### Optional
 
-- `etag` (String) An etag representing the autolink reference.
 - `is_alphanumeric` (Boolean) Whether this autolink reference matches alphanumeric characters. If false, this autolink reference only matches numeric characters.
 
 ### Read-Only
 
+- `etag` (String) An etag representing the autolink reference.
 - `id` (String) The ID of this resource.
 - `repository_id` (Number) The ID of the GitHub repository.
 
