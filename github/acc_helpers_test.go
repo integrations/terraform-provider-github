@@ -148,6 +148,7 @@ func mustGetUser(t *testing.T, username string) *github.User {
 
 func mustCreateTestOrganizationActionsRunnerGroup(t *testing.T) *github.RunnerGroup {
 	t.Helper()
+	skipUnlessHasPaidOrgs(t)
 
 	randomID := acctest.RandString(testRandomIDLength)
 	name := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
