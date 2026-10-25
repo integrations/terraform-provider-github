@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"testing"
 
 	"github.com/google/go-github/v92/github"
@@ -148,7 +149,6 @@ func mustGetUser(t *testing.T, username string) *github.User {
 
 func mustCreateTestOrganizationActionsRunnerGroup(t *testing.T) *github.RunnerGroup {
 	t.Helper()
-	skipUnlessHasPaidOrgs(t)
 
 	randomID := acctest.RandString(testRandomIDLength)
 	name := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
@@ -169,7 +169,7 @@ func mustCreateTestOrganizationActionsRunnerGroup(t *testing.T) *github.RunnerGr
 			t.Logf("failed to delete runner group runners for %s: %v", runnerGroup.GetName(), err)
 		}
 		if _, err := testAccConf.meta.v3client.Actions.DeleteOrganizationRunnerGroup(ctx, testAccConf.meta.name, runnerGroup.GetID()); err != nil {
-			if err, ok := errors.AsType[*github.ErrorResponse](err); ok && err.Response.StatusCode == 404 {
+			if ghErr, ok := errors.AsType[*github.ErrorResponse](err); ok && ghErr.Response.StatusCode == http.StatusNotFound {
 				return
 			}
 			t.Logf("failed to delete test organization runner group %s: %v", name, err)
