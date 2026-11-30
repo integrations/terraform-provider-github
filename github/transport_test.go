@@ -829,19 +829,51 @@ func TestRetryTransport_preserves_caller_request(t *testing.T) {
 	}
 }
 
-func TestCloseResponseBody(t *testing.T) {
-	t.Run("closes_without_reading", func(t *testing.T) {
-		body := &recordingBody{Reader: iotest.ErrReader(errors.New("response must not be read"))}
-		closeResponseBody(&http.Response{Body: body})
-		if body.closes != 1 || body.reads != 0 {
-			t.Fatalf("Response body closes = %d, reads = %d; want 1, 0", body.closes, body.reads)
-		}
-	})
-	t.Run("empty_response", func(t *testing.T) {
-		closeResponseBody(nil)
-		closeResponseBody(&http.Response{})
-		closeResponseBody(&http.Response{Body: http.NoBody})
-	})
+func TestRetryTransport_discards_response_without_reading(t *testing.T) {
+	for _, transportError := range []bool{false, true} {
+		t.Run(fmt.Sprintf("transport_error_%t", transportError), func(t *testing.T) {
+			for _, kind := range []string{"nil_response", "nil_body", "no_body", "tracked_body"} {
+				if !transportError && kind == "nil_response" {
+					// A successful RoundTrip must return a response.
+					continue
+				}
+				t.Run(kind, func(t *testing.T) {
+					body := &recordingBody{Reader: iotest.ErrReader(errors.New("response must not be read"))}
+					first := &http.Response{StatusCode: http.StatusInternalServerError}
+					switch kind {
+					case "nil_response":
+						first = nil
+					case "no_body":
+						first.Body = http.NoBody
+					case "tracked_body":
+						first.Body = body
+					}
+					var firstErr error
+					if transportError {
+						firstErr = errors.New("transport error")
+					}
+					final := &http.Response{StatusCode: http.StatusOK, Body: http.NoBody}
+					rt := NewRetryTransport(&staticTransport{
+						responses: []*http.Response{first, final},
+						errs:      []error{firstErr, nil},
+					}, WithMaxRetries(1), WithRetryDelay(0))
+
+					resp, err := rt.RoundTrip(httptest.NewRequest(http.MethodGet, "http://example.com/", nil))
+					if err != nil || resp != final {
+						t.Fatalf("Got (%v, %v), want final response without error", resp, err)
+					}
+					defer resp.Body.Close()
+					wantCloses := 0
+					if kind == "tracked_body" {
+						wantCloses = 1
+					}
+					if body.closes != wantCloses || body.reads != 0 {
+						t.Fatalf("Response body closes = %d, reads = %d; want %d, 0", body.closes, body.reads, wantCloses)
+					}
+				})
+			}
+		})
+	}
 }
 
 type mockResponse struct {

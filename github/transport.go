@@ -272,6 +272,7 @@ func (t *RetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 				// every attempt. This preserves the legacy transport's fallback for
 				// streaming bodies without modifying the caller's Request.
 				if retry == 0 {
+					// There is no size limit: large bodies may consume significant memory.
 					data, err = io.ReadAll(req.Body)
 					_ = req.Body.Close()
 					if err != nil {
@@ -287,7 +288,9 @@ func (t *RetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		if err != nil {
 			// A RoundTripper must not return a response alongside an error,
 			// but discard it if one is returned so it cannot leak.
-			closeResponseBody(resp)
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			resp = nil
 		} else if !t.retryableErrors[resp.StatusCode] {
 			return resp, nil
@@ -297,21 +300,15 @@ func (t *RetryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 			// Close the intermediate response body before retrying, otherwise its
 			// connection and resources are leaked. Draining is unnecessary with
 			// Go 1.27 and could block indefinitely on a stalled response body.
-			closeResponseBody(resp)
+			if resp != nil && resp.Body != nil {
+				_ = resp.Body.Close()
+			}
 			resp = nil
 			sleep(req.Context(), t.retryDelay)
 		}
 	}
 
 	return resp, err
-}
-
-// closeResponseBody closes a discarded response body without reading it.
-func closeResponseBody(resp *http.Response) {
-	if resp == nil || resp.Body == nil {
-		return
-	}
-	_ = resp.Body.Close()
 }
 
 // WithMaxRetries is used to set the max number of retries when encountering an error.
