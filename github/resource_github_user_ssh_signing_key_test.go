@@ -66,9 +66,10 @@ resource "github_user_ssh_signing_key" "test" {
 					},
 				},
 				{
-					ResourceName:      "github_user_ssh_signing_key.test",
-					ImportState:       true,
-					ImportStateVerify: true,
+					ResourceName:            "github_user_ssh_signing_key.test",
+					ImportState:             true,
+					ImportStateVerify:       true,
+					ImportStateVerifyIgnore: []string{"etag"},
 				},
 			},
 		})

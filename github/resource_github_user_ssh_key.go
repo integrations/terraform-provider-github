@@ -21,11 +21,18 @@ func resourceGithubUserSshKey() *schema.Resource {
 			StateContext: resourceGithubUserSshKeyImport,
 		},
 
-		Description: "Resource to manage a SSH key for the authenticated user.",
+		CustomizeDiff: diffETag,
 
 		SchemaVersion: 1,
+		StateUpgraders: []schema.StateUpgrader{
+			{
+				Version: 0,
+				Type:    resourceGithubUserSshKeyV0().CoreConfigSchema().ImpliedType(),
+				Upgrade: resourceGithubUserSshKeyStateUpgradeV0,
+			},
+		},
 
-		CustomizeDiff: diffETag,
+		Description: "Resource to manage a SSH key for the authenticated user.",
 
 		Schema: map[string]*schema.Schema{
 			"title": {
@@ -54,14 +61,6 @@ func resourceGithubUserSshKey() *schema.Resource {
 				Type:        schema.TypeString,
 				Computed:    true,
 				Description: "An etag representing the SSH key.",
-			},
-		},
-
-		StateUpgraders: []schema.StateUpgrader{
-			{
-				Version: 0,
-				Type:    resourceGithubUserSshKeyV0().CoreConfigSchema().ImpliedType(),
-				Upgrade: resourceGithubUserSshKeyStateUpgradeV0,
 			},
 		},
 	}
@@ -93,8 +92,10 @@ func resourceGithubUserSshKeyCreate(ctx context.Context, d *schema.ResourceData,
 	if err = d.Set("title", userKey.GetTitle()); err != nil {
 		return diag.FromErr(err)
 	}
-	if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
-		return diag.FromErr(err)
+	if meta.storeEtag {
+		if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 
 	return nil
@@ -116,8 +117,10 @@ func resourceGithubUserSshKeyRead(ctx context.Context, d *schema.ResourceData, m
 	if err = d.Set("url", userKey.GetURL()); err != nil {
 		return diag.FromErr(err)
 	}
-	if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
-		return diag.FromErr(err)
+	if meta.storeEtag {
+		if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 
 	return nil

@@ -21,9 +21,9 @@ func resourceGithubUserSshSigningKey() *schema.Resource {
 			StateContext: resourceGithubUserSshSigningKeyImport,
 		},
 
-		Description: "Resource to manage a SSH signing key for the authenticated user.",
-
 		CustomizeDiff: diffETag,
+
+		Description: "Resource to manage a SSH signing key for the authenticated user.",
 
 		Schema: map[string]*schema.Schema{
 			"title": {
@@ -75,8 +75,10 @@ func resourceGithubUserSshSigningKeyCreate(ctx context.Context, d *schema.Resour
 	if err = d.Set("title", userKey.GetTitle()); err != nil {
 		return diag.FromErr(err)
 	}
-	if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
-		return diag.FromErr(err)
+	if meta.storeEtag {
+		if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 
 	return nil
@@ -95,8 +97,10 @@ func resourceGithubUserSshSigningKeyRead(ctx context.Context, d *schema.Resource
 	}
 
 	// set computed fields
-	if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
-		return diag.FromErr(err)
+	if meta.storeEtag {
+		if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 
 	return nil
