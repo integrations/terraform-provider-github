@@ -87,18 +87,15 @@ func resourceGithubMembership() *schema.Resource {
 	}
 }
 
-func resourceGithubMembershipCreateOrUpdate(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
+func resourceGithubMembershipCreateOrUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
+	meta, _ := m.(*Owner)
 	err := checkOrganization(meta)
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	owner, ok := meta.(*Owner)
-	if !ok {
-		return diag.Errorf("expected meta to be *Owner, got %T", meta)
-	}
-	client := owner.v3client
-	orgName := owner.name
+	client := meta.v3client
+	orgName := meta.name
 
 	if err := d.Set("etag", nil); err != nil {
 		return diag.FromErr(err)
@@ -109,7 +106,7 @@ func resourceGithubMembershipCreateOrUpdate(ctx context.Context, d *schema.Resou
 	}
 
 	if email, ok := d.Get("email").(string); ok && email != "" {
-		return resourceGithubMembershipInvite(ctx, d, owner, email)
+		return resourceGithubMembershipInvite(ctx, d, meta, email)
 	}
 
 	// ExactlyOneOf skips validation when values are unknown at plan time, so
@@ -136,8 +133,10 @@ func resourceGithubMembershipCreateOrUpdate(ctx context.Context, d *schema.Resou
 
 	d.SetId(buildTwoPartID(orgName, username))
 
-	if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
-		return diag.FromErr(err)
+	if meta.storeEtag {
+		if err := d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 
 	return nil
@@ -183,23 +182,20 @@ func resourceGithubMembershipInvite(ctx context.Context, d *schema.ResourceData,
 	return nil
 }
 
-func resourceGithubMembershipRead(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
+func resourceGithubMembershipRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
+	meta, _ := m.(*Owner)
 	err := checkOrganization(meta)
 	if err != nil {
 		return diag.FromErr(err)
 	}
 
-	owner, ok := meta.(*Owner)
-	if !ok {
-		return diag.Errorf("expected meta to be *Owner, got %T", meta)
-	}
-	client := owner.v3client
+	client := meta.v3client
 
-	orgName := owner.name
+	orgName := meta.name
 	ctx = context.WithValue(ctx, ctxId, d.Id())
 
 	if email, ok := d.Get("email").(string); ok && email != "" {
-		return resourceGithubMembershipReadInvitation(ctx, d, owner, email)
+		return resourceGithubMembershipReadInvitation(ctx, d, meta, email)
 	}
 
 	_, username, err := parseID2(d.Id())
@@ -228,8 +224,10 @@ func resourceGithubMembershipRead(ctx context.Context, d *schema.ResourceData, m
 		return diag.FromErr(err)
 	}
 
-	if err = d.Set("etag", resp.Header.Get("ETag")); err != nil {
-		return diag.FromErr(err)
+	if meta.storeEtag {
+		if err := d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 	if err = d.Set("username", username); err != nil {
 		return diag.FromErr(err)
