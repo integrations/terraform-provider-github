@@ -15,7 +15,7 @@ require (
 	github.com/hashicorp/terraform-plugin-sdk/v2 v2.41.1
 	github.com/hashicorp/terraform-plugin-testing v1.16.0
 	github.com/jferrl/go-githubauth v1.12.0
-	github.com/sethvargo/go-retry v0.5.0
+	github.com/sethvargo/go-retry v0.7.0
 	github.com/shurcooL/githubv4 v0.0.0-20260209031235-2402fdf4a9ed
 	go.etcd.io/bbolt v1.5.0
 	golang.org/x/crypto v0.59.0
