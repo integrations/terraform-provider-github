@@ -290,26 +290,16 @@ resource "github_organization_ruleset" "test" {
 	t.Run("create_ruleset_with_multiple_repository_properties", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-multiple-%s", testResourcePrefix, randomID)
-		propEnvironmentName := fmt.Sprintf("%s_environment_%s", testResourcePrefix, randomID)
-		propTierName := fmt.Sprintf("%s_tier_%s", testResourcePrefix, randomID)
+		propEnvironment := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"production", "staging"})
+		propTier := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"premium", "enterprise"})
+		propEnvironmentName := propEnvironment.GetPropertyName()
+		propTierName := propTier.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "environment" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["production", "staging"]
-}
-
-resource "github_organization_custom_properties" "tier" {
-	property_name  = "%[3]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["premium", "enterprise"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -319,12 +309,12 @@ resource "github_organization_ruleset" "test" {
 		repository_property {
 			include = [
 				{
-					name            = github_organization_custom_properties.environment.property_name
+					name            = "%[2]s"
 					source          = "custom"
 					property_values = ["production"]
 				},
 				{
-					name            = github_organization_custom_properties.tier.property_name
+					name            = "%[3]s"
 					source          = "custom"
 					property_values = ["premium", "enterprise"]
 				}
@@ -345,7 +335,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propEnvironmentName, propTierName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
