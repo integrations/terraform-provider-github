@@ -357,18 +357,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("update_repository_property", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-update-%s", testResourcePrefix, randomID)
-		propName := fmt.Sprintf("%s_team_%s", testResourcePrefix, randomID)
+		prop := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"blue", "red", "backend", "platform"})
+		propName := prop.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "team" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["blue", "red", "backend", "platform"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -377,7 +373,7 @@ resource "github_organization_ruleset" "test" {
 	conditions {
 		repository_property {
 			include = [{
-				name            = github_organization_custom_properties.team.property_name
+				name            = "%[2]s"
 				source          = "custom"
 				property_values = ["blue"]
 			}]
@@ -397,13 +393,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propName)
 
 		configUpdated := fmt.Sprintf(`
-resource "github_organization_custom_properties" "team" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["blue", "red", "backend", "platform"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -412,7 +401,7 @@ resource "github_organization_ruleset" "test" {
 	conditions {
 		repository_property {
 			include = [{
-				name            = github_organization_custom_properties.team.property_name
+				name            = "%[2]s"
 				source          = "custom"
 				property_values = ["backend", "platform"]
 			}]
@@ -433,7 +422,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
