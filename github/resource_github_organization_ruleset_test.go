@@ -1039,18 +1039,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("validates_repository_property_works_as_single_targeting_option", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-only-%s", testResourcePrefix, randomID)
-		propName := fmt.Sprintf("%s_environment_%s", testResourcePrefix, randomID)
+		prop := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"production", "staging"})
+		propName := prop.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "environment" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["production", "staging"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -1076,13 +1072,10 @@ resource "github_organization_ruleset" "test" {
 		creation = true
 		update   = true
 	}
-
-	depends_on = [github_organization_custom_properties.environment]
 }
 `, rulesetName, propName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
