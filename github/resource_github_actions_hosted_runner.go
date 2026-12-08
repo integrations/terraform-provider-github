@@ -28,7 +28,7 @@ func resourceGithubActionsHostedRunner() *schema.Resource {
 		},
 
 		Timeouts: &schema.ResourceTimeout{
-			Delete: schema.DefaultTimeout(10 * time.Minute),
+			Delete: schema.DefaultTimeout(20 * time.Minute), // TODO: remove as part of v7 consistency sweep
 		},
 
 		CustomizeDiff: resourceGithubActionsHostedRunnerValidation,
