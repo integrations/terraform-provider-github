@@ -1311,20 +1311,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("creates_rule_with_multiple_required_reviewers", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		teamName1 := fmt.Sprintf("%steam-req-rev-1-%s", testResourcePrefix, randomID)
-		teamName2 := fmt.Sprintf("%steam-req-rev-2-%s", testResourcePrefix, randomID)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-ruleset-multi-rev-%s", testResourcePrefix, randomID)
+		team1 := mustCreateTestTeam(t)
+		team2 := mustCreateTestTeam(t)
 
 		config := fmt.Sprintf(`
-resource "github_team" "test1" {
-	name = "%s"
-}
-
-resource "github_team" "test2" {
-	name = "%s"
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%s"
 	target      = "branch"
@@ -1349,7 +1343,7 @@ resource "github_organization_ruleset" "test" {
 
 			required_reviewers {
 				reviewer {
-					id   = github_team.test1.id
+					id   = %d
 					type = "Team"
 				}
 				file_patterns     = ["*.go"]
@@ -1358,7 +1352,7 @@ resource "github_organization_ruleset" "test" {
 
 			required_reviewers {
 				reviewer {
-					id   = github_team.test2.id
+					id   = %d
 					type = "Team"
 				}
 				file_patterns     = ["*.md", "docs/**/*"]
@@ -1367,10 +1361,9 @@ resource "github_organization_ruleset" "test" {
 		}
 	}
 }
-`, teamName1, teamName2, rulesetName)
+`, rulesetName, team1.GetID(), team2.GetID())
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
