@@ -1146,12 +1146,12 @@ resource "github_organization_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr(resourceFullName, "name", rulesetName),
-						resource.TestCheckResourceAttr(resourceFullName, "target", "push"),
-						resource.TestCheckResourceAttr(resourceFullName, "enforcement", "active"),
-						resource.TestCheckResourceAttr(resourceFullName, "rules.0.max_file_size.0.max_file_size", "100"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("name"), knownvalue.StringExact(rulesetName)),
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("target"), knownvalue.StringExact("push")),
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("enforcement"), knownvalue.StringExact("active")),
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("max_file_size").AtSliceIndex(0).AtMapKey("max_file_size"), knownvalue.Int64Exact(100)),
+					},
 				},
 			},
 		})
