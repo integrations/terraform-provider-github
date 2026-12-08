@@ -41,7 +41,7 @@ func resourceGithubRepositoryAutolinkReference() *schema.Resource {
 			},
 		},
 
-		Description: "Resource to manage an autolink reference for a single repository.",
+		Description: "Resource to manage an autolink reference for a repository.",
 		Schema: map[string]*schema.Schema{
 			"repository": {
 				Type:        schema.TypeString,

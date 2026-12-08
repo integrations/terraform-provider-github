@@ -2,12 +2,13 @@
 page_title: "github_repository_autolink_reference (Resource) - GitHub"
 subcategory: ""
 description: |-
-  Resource to manage an autolink reference for a single repository.
+  Resource to manage an autolink reference for a repository.
 ---
 
 # github_repository_autolink_reference (Resource)
 
-Resource to manage an autolink reference for a single repository.
+Resource to manage an autolink reference for a repository.
+For more information, see the [GitHub API documentation](https://docs.github.com/rest/repos/autolinks).
 
 ## Example Usage
 
