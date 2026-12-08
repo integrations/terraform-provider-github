@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/google/go-github/v92/github"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -19,43 +20,31 @@ func TestAccGithubOrganizationRuleset(t *testing.T) {
 	t.Run("create_branch_ruleset", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		repoName := fmt.Sprintf("%srepo-org-ruleset-%s", testResourcePrefix, randomID)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-branch-ruleset-%s", testResourcePrefix, randomID)
 
 		workflowFilePath := ".github/workflows/echo.yaml"
-
-		config := fmt.Sprintf(`
-locals {
-		workflow_content = <<EOT
-name: Echo Workflow
+		workflowContent := `name: Echo Workflow
 
 on: [pull_request]
 
 jobs:
-	echo:
-		runs-on: ubuntu-latest
-		steps:
-			- run: echo "Hello, world!"
-EOT
-}
-resource "github_repository" "test" {
-	name = "%s"
-	visibility = "private"
-	auto_init = true
-}
-resource "github_repository_file" "workflow_file" {
-	repository          = github_repository.test.name
-	branch              = github_repository.test.default_branch
-	file                = "%[3]s"
-	content             = replace(local.workflow_content, "\t", " ") # NOTE: 'content' must be indented with spaces, not tabs
-	commit_message      = "Managed by Terraform"
-	commit_author       = "Terraform User"
-	commit_email        = "terraform@example.com"
-}
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Hello, world!"
+`
 
+		repo := mustCreateTestRepository(t, func(r *github.Repository) {
+			r.Visibility = new("private")
+		})
+		mustCreateTestRepositoryFile(t, repo, workflowFilePath, workflowContent)
+
+		config := fmt.Sprintf(`
 resource "github_actions_repository_access_level" "test" {
-	repository = github_repository.test.name
+	repository   = "%[1]s"
 	access_level = "organization"
 }
 
@@ -128,9 +117,9 @@ resource "github_organization_ruleset" "test" {
 		required_workflows {
 			do_not_enforce_on_create = true
 			required_workflow {
-				path          = github_repository_file.workflow_file.file
-				repository_id = github_repository.test.repo_id
-				ref           = github_repository.test.default_branch
+				path          = "%[3]s"
+				repository_id = %[4]d
+				ref           = "%[5]s"
 			}
 		}
 
@@ -152,10 +141,9 @@ resource "github_organization_ruleset" "test" {
 		non_fast_forward = true
 	}
 }
-`, repoName, rulesetName, workflowFilePath)
+`, repo.GetName(), rulesetName, workflowFilePath, repo.GetID(), repo.GetDefaultBranch())
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
