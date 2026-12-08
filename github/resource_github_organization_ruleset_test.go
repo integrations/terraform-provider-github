@@ -1234,15 +1234,13 @@ resource "github_organization_ruleset" "test" {
 	t.Run("updates_required_reviewers", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		teamName := fmt.Sprintf("%steam-req-rev-%s", testResourcePrefix, randomID)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-ruleset-req-rev-%s", testResourcePrefix, randomID)
+		team := mustCreateTestTeam(t)
 
 		config := `
-resource "github_team" "test" {
-	name = "%s"
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%s"
 	target      = "branch"
@@ -1267,7 +1265,7 @@ resource "github_organization_ruleset" "test" {
 
 			required_reviewers {
 				reviewer {
-					id   = github_team.test.id
+					id   = %d
 					type = "Team"
 				}
 				file_patterns     = ["*.go", "src/**/*.ts"]
@@ -1279,11 +1277,10 @@ resource "github_organization_ruleset" "test" {
 `
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
-					Config: fmt.Sprintf(config, teamName, rulesetName, 1),
+					Config: fmt.Sprintf(config, rulesetName, team.GetID(), 1),
 					Check: resource.ComposeTestCheckFunc(
 						resource.TestCheckResourceAttr("github_organization_ruleset.test", "name", rulesetName),
 						resource.TestCheckResourceAttr("github_organization_ruleset.test", "target", "branch"),
@@ -1297,7 +1294,7 @@ resource "github_organization_ruleset" "test" {
 					),
 				},
 				{
-					Config: fmt.Sprintf(config, teamName, rulesetName, 2),
+					Config: fmt.Sprintf(config, rulesetName, team.GetID(), 2),
 					Check: resource.ComposeTestCheckFunc(
 						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.minimum_approvals", "2"),
 					),
