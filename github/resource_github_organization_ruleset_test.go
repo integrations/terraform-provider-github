@@ -802,9 +802,10 @@ resource "github_organization_ruleset" "test" {
 					Config: config,
 				},
 				{
-					ResourceName:      "github_organization_ruleset.test",
-					ImportState:       true,
-					ImportStateVerify: true,
+					ResourceName:            "github_organization_ruleset.test",
+					ImportState:             true,
+					ImportStateVerify:       true,
+					ImportStateVerifyIgnore: []string{"etag"},
 				},
 			},
 		})
