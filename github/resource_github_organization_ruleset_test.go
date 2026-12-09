@@ -1408,12 +1408,15 @@ resource "github_organization_ruleset" "test" {
 	t.Run("create_branch_ruleset_with_enterprise_owner_bypass", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessEnterprise(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-branch-ruleset-%s", testResourcePrefix, randomID)
+		repo := mustCreateTestRepository(t)
 
 		config := fmt.Sprintf(`
 resource "github_organization_ruleset" "test" {
-	name        = "%s"
+	name        = "%[1]s"
 	target      = "branch"
 	enforcement = "active"
 
@@ -1423,8 +1426,10 @@ resource "github_organization_ruleset" "test" {
 			exclude = []
 		}
 
+		// Scoped to a single repository: an org-wide branch_name_pattern would
+		// block pushes to repositories that other parallel tests create.
 		repository_name {
-			include = ["~ALL"]
+			include = ["%[2]s"]
 			exclude = []
 		}
 	}
@@ -1443,10 +1448,9 @@ resource "github_organization_ruleset" "test" {
 		}
 	}
 }
-`, rulesetName)
+`, rulesetName, repo.GetName())
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessEnterprise(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
