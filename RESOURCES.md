@@ -176,7 +176,7 @@ The overall status of each resource or data source is captured in this document 
 | `github_organization_role_team` | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ |
 | `github_organization_role_team_assignment` (🚫) | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ |
 | `github_organization_role_user` | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ |
-| `github_organization_ruleset` | ❓ | ❓ | ❓ | ❓ | ⚠️ | ❌ | ❓ |
+| `github_organization_ruleset` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_organization_security_manager` (🚫) | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ |
 | `github_organization_settings` | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ |
 | `github_organization_webhook` | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ | ❓ |
