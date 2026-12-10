@@ -12,6 +12,7 @@ import (
 
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
+	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
 
 	"github.com/hashicorp/terraform-plugin-testing/compare"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
@@ -140,7 +141,7 @@ func TestAccGithubRepository(t *testing.T) {
 		})
 	})
 
-	t.Run("archives_repositories_without_error", func(t *testing.T) {
+	t.Run("archives_and_unarchives_repositories_without_error", func(t *testing.T) {
 		t.Parallel()
 
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
@@ -166,6 +167,45 @@ resource "github_repository" "test" {
 				{
 					Config: fmt.Sprintf(config, testRepoName, "true", testAccConf.testRepositoryVisibility),
 					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(true)),
+					},
+				},
+				{
+					Config: fmt.Sprintf(config, testRepoName, "false", testAccConf.testRepositoryVisibility),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(false)),
+					},
+				},
+			},
+		})
+	})
+
+	t.Run("applies_other_changes_when_archiving", func(t *testing.T) {
+		t.Parallel()
+
+		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		testRepoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
+
+		config := `
+resource "github_repository" "test" {
+	name         = "%s"
+	description  = "%s"
+	archived     = %s
+	visibility   = "%s"
+}
+`
+
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: fmt.Sprintf(config, testRepoName, "before", "false", testAccConf.testRepositoryVisibility),
+				},
+				{
+					// The repository is read-only once archived, so the description must be applied first
+					Config: fmt.Sprintf(config, testRepoName, "after", "true", testAccConf.testRepositoryVisibility),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("description"), knownvalue.StringExact("after")),
 						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(true)),
 					},
 				},
@@ -1670,6 +1710,96 @@ func recordRepositoryRequests(t *testing.T) (*httptest.Server, func() []string) 
 		mu.Lock()
 		defer mu.Unlock()
 		return append([]string(nil), requests...)
+	}
+}
+
+func TestGithubRepositoryUpdateArchivesLast(t *testing.T) {
+	t.Parallel()
+
+	ts, requests := recordRepositoryRequests(t)
+	meta := &Owner{name: "owner", v3client: mustCreateTestGitHubClient(t, ts.URL)}
+
+	d := schema.TestResourceDataRaw(t, resourceGithubRepository().Schema, map[string]any{
+		"name":       "repo",
+		"visibility": "internal",
+		"archived":   true,
+	})
+	d.SetId("repo")
+
+	if diags := resourceGithubRepositoryUpdate(t.Context(), d, meta); diags.HasError() {
+		t.Fatalf("expected no error, got: %v", diags)
+	}
+
+	var patches []string
+	for _, r := range requests() {
+		if strings.HasPrefix(r, "PATCH ") {
+			patches = append(patches, r)
+		}
+	}
+	if len(patches) < 2 {
+		t.Fatalf("expected a general, a visibility and an archive PATCH, got: %v", patches)
+	}
+
+	last := patches[len(patches)-1]
+	if want := `PATCH /repos/owner/repo {"archived":true}`; last != want {
+		t.Errorf("expected the last PATCH to archive with a minimal payload\nwant: %s\n got: %s", want, last)
+	}
+	for _, p := range patches[:len(patches)-1] {
+		if strings.Contains(p, `"archived":true`) {
+			t.Errorf("repository archived before the other updates were applied: %s", p)
+		}
+	}
+	if !strings.Contains(strings.Join(patches[:len(patches)-1], "\n"), `"visibility":"internal"`) {
+		t.Errorf("expected the visibility PATCH before the archive PATCH, got: %v", patches)
+	}
+}
+
+func TestGithubRepositoryUpdateUnarchivesFirst(t *testing.T) {
+	t.Parallel()
+
+	ts, requests := recordRepositoryRequests(t)
+	meta := &Owner{name: "owner", v3client: mustCreateTestGitHubClient(t, ts.URL)}
+
+	r := resourceGithubRepository()
+	r.CustomizeDiff = nil // needs raw plan data, which the test cannot provide
+	prior := schema.TestResourceDataRaw(t, r.Schema, map[string]any{
+		"name":        "repo",
+		"description": "before",
+		"archived":    true,
+	})
+	prior.SetId("repo")
+	state := prior.State()
+	diff, err := r.Diff(t.Context(), state, terraform.NewResourceConfigRaw(map[string]any{
+		"name":        "repo",
+		"description": "after",
+		"archived":    false,
+	}), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := schema.InternalMap(r.Schema).Data(state, diff)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if diags := resourceGithubRepositoryUpdate(t.Context(), d, meta); diags.HasError() {
+		t.Fatalf("expected no error, got: %v", diags)
+	}
+
+	var patches []string
+	for _, req := range requests() {
+		if strings.HasPrefix(req, "PATCH ") {
+			patches = append(patches, req)
+		}
+	}
+	if len(patches) < 2 {
+		t.Fatalf("expected an unarchive PATCH followed by the update, got: %v", patches)
+	}
+	if want := `PATCH /repos/owner/repo {"archived":false}`; patches[0] != want {
+		t.Errorf("expected the first PATCH to unarchive with a minimal payload\nwant: %s\n got: %s", want, patches[0])
+	}
+	if !strings.Contains(patches[1], `"description":"after"`) {
+		t.Errorf("expected the second PATCH to apply the other changes, got: %s", patches[1])
 	}
 }
 

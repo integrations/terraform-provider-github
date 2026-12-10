@@ -328,7 +328,7 @@ func resourceGithubRepository() *schema.Resource {
 				Type:        schema.TypeBool,
 				Optional:    true,
 				Default:     false,
-				Description: "Specifies if the repository should be archived. Defaults to 'false'. NOTE Currently, the API does not support unarchiving.",
+				Description: "Specifies if the repository should be archived. Defaults to 'false'.",
 			},
 			"archive_on_destroy": {
 				Type:        schema.TypeBool,
@@ -899,7 +899,7 @@ func resourceGithubRepositoryRead(ctx context.Context, d *schema.ResourceData, m
 
 func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	// Can only update a repository if it is not archived or the update is to
-	// archive the repository (unarchiving is not supported by the GitHub API)
+	// archive or unarchive the repository
 	if d.Get("archived").(bool) && !d.HasChange("archived") {
 		tflog.Info(ctx, "Skipping update of archived repository")
 		return nil
@@ -913,6 +913,12 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 	}
 
 	repoReq := resourceGithubRepositoryObject(d)
+
+	// An archived repository is read-only, so archiving has to be the last change
+	// and unarchiving the first. Both are sent as requests of their own.
+	archiveRepo := d.HasChange("archived") && repoReq.GetArchived()
+	unarchiveRepo := d.HasChange("archived") && !repoReq.GetArchived()
+	repoReq.Archived = nil
 
 	// handle visibility updates separately from other fields
 	visibility := repoReq.GetVisibility()
@@ -939,6 +945,12 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 
 	repoName := d.Id()
 	owner := meta.name
+
+	if unarchiveRepo {
+		if _, err := setRepositoryArchived(ctx, client, owner, repoName, false); err != nil {
+			return diag.FromErr(err)
+		}
+	}
 
 	repo, _, err := client.Repositories.Edit(ctx, owner, repoName, repoReq)
 	if err != nil {
@@ -1018,6 +1030,14 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 			return diag.FromErr(err)
 		}
 		repo = updatedRepo
+	}
+
+	if archiveRepo {
+		archivedRepo, err := setRepositoryArchived(ctx, client, owner, repoName, true)
+		if err != nil {
+			return diag.FromErr(err)
+		}
+		repo = archivedRepo
 	}
 
 	if meta.storeEtag {
