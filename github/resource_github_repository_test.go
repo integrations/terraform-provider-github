@@ -2,8 +2,12 @@ package github
 
 import (
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/hashicorp/go-cty/cty"
@@ -1633,6 +1637,69 @@ func Test_expandPages(t *testing.T) {
 			t.Errorf("got %q; want %q", pages.GetSource().GetPath(), "/docs")
 		}
 	})
+}
+
+// recordRepositoryRequests serves a minimal GitHub API and records
+// "METHOD path body" for every request in order.
+func recordRepositoryRequests(t *testing.T) (*httptest.Server, func() []string) {
+	t.Helper()
+
+	var mu sync.Mutex
+	var requests []string
+
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		requests = append(requests, fmt.Sprintf("%s %s %s", r.Method, r.URL.Path, strings.TrimSpace(string(body))))
+		mu.Unlock()
+
+		w.Header().Set("Content-Type", "application/json; charset=utf-8")
+		switch {
+		case r.Method == http.MethodPatch:
+			fmt.Fprint(w, `{"name":"repo","visibility":"internal","archived":true}`)
+		case strings.HasSuffix(r.URL.Path, "/vulnerability-alerts"):
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			fmt.Fprint(w, `{"message":"Not Found"}`)
+		}
+	}))
+	t.Cleanup(ts.Close)
+
+	return ts, func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		return append([]string(nil), requests...)
+	}
+}
+
+func TestGithubRepositoryDeleteArchivesWithMinimalPayload(t *testing.T) {
+	t.Parallel()
+
+	ts, requests := recordRepositoryRequests(t)
+	meta := &Owner{name: "owner", v3client: mustCreateTestGitHubClient(t, ts.URL)}
+
+	d := schema.TestResourceDataRaw(t, resourceGithubRepository().Schema, map[string]any{
+		"name":               "repo",
+		"archive_on_destroy": true,
+		"archived":           false,
+		"security_and_analysis": []any{
+			map[string]any{
+				"advanced_security": []any{map[string]any{"status": "enabled"}},
+			},
+		},
+	})
+	d.SetId("repo")
+
+	if diags := resourceGithubRepositoryDelete(t.Context(), d, meta); diags.HasError() {
+		t.Fatalf("expected no error, got: %v", diags)
+	}
+
+	got := requests()
+	want := []string{`PATCH /repos/owner/repo {"archived":true}`}
+	if len(got) != 1 || got[0] != want[0] {
+		t.Errorf("want %v, got %v", want, got)
+	}
 }
 
 func TestGithubRepositoryTopicPassesValidation(t *testing.T) {
