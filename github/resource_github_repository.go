@@ -1051,12 +1051,8 @@ func resourceGithubRepositoryDelete(ctx context.Context, d *schema.ResourceData,
 			tflog.Debug(ctx, "Repository already archived, nothing to do on delete", map[string]any{"owner": owner, "name": repoName})
 			return nil
 		} else {
-			if err := d.Set("archived", true); err != nil {
-				return diag.FromErr(err)
-			}
-			repoReq := resourceGithubRepositoryObject(d)
 			tflog.Debug(ctx, "Archiving repository on delete", map[string]any{"owner": owner, "name": repoName})
-			_, _, err := client.Repositories.Edit(ctx, owner, repoName, repoReq)
+			_, err := setRepositoryArchived(ctx, client, owner, repoName, true)
 			return diag.FromErr(err)
 		}
 	}
@@ -1064,6 +1060,15 @@ func resourceGithubRepositoryDelete(ctx context.Context, d *schema.ResourceData,
 	tflog.Debug(ctx, "Deleting repository", map[string]any{"owner": owner, "name": repoName})
 	_, err := client.Repositories.Delete(ctx, owner, repoName)
 	return diag.FromErr(err)
+}
+
+// setRepositoryArchived archives or unarchives the repository with a payload of its own.
+// An archived repository rejects any other change, and re-sending other settings can be
+// rejected too, for example security_and_analysis when an organization enforces a
+// security configuration.
+func setRepositoryArchived(ctx context.Context, client *github.Client, owner, repoName string, archived bool) (*github.Repository, error) {
+	repo, _, err := client.Repositories.Edit(ctx, owner, repoName, &github.Repository{Archived: new(archived)})
+	return repo, err
 }
 
 func resourceGithubRepositoryImport(ctx context.Context, d *schema.ResourceData, m any) ([]*schema.ResourceData, error) {
