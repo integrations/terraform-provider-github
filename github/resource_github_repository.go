@@ -967,10 +967,12 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 	if d.HasChange("topics") {
 		// GitHub API docs say that the ReplaceAllTopics endpoint should be used instead of updating the repository with the topics field
 		// https://docs.github.com/en/rest/repos/repos?apiVersion=2022-11-28#update-a-repository
-		_, _, err := client.Repositories.ReplaceAllTopics(ctx, owner, repo.GetName(), repoReq.Topics)
+		appliedTopics, _, err := client.Repositories.ReplaceAllTopics(ctx, owner, repo.GetName(), repoReq.Topics)
 		if err != nil {
 			return diag.FromErr(err)
 		}
+		// The repository returned by Edit still holds the previous topics
+		repo.Topics = appliedTopics
 	}
 
 	if d.IsNewResource() || d.HasChange("vulnerability_alerts") {
