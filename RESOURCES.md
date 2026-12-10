@@ -40,45 +40,45 @@ The overall status of each resource or data source is captured in this document 
 
 | **Data Source** | **Status** | **Functions** | **Logging** | **Tests** | **Test Setup** | **Docs** |
 | --- | --- | --- | --- | --- | --- | --- |
-| `github_actions_environment_public_key` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_environment_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_environment_variables` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_organization_oidc_subject_claim_customization_template` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_organization_public_key` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_organization_registration_token` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ✅ |
-| `github_actions_organization_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_organization_variables` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_public_key` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_registration_token` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ✅ |
-| `github_actions_repository_oidc_subject_claim_customization_template` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_actions_variables` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
+| `github_actions_environment_public_key` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_environment_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_environment_variables` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_organization_oidc_subject_claim_customization_template` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_organization_public_key` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_organization_registration_token` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ⚠️ |
+| `github_actions_organization_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_organization_variables` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_public_key` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_registration_token` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ⚠️ |
+| `github_actions_repository_oidc_subject_claim_customization_template` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_actions_variables` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
 | `github_app` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_app_token` | ⚠️ | ✅ | ✅ | ❓ | ❓ | ✅ |
-| `github_branch` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ✅ |
-| `github_branch_protection_rules` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_codespaces_organization_public_key` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_codespaces_organization_secrets` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_codespaces_public_key` | ⚠️ | ✅ | ❌ | ⚠️ | ❌ | ✅ |
-| `github_codespaces_secrets` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_codespaces_user_public_key` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_codespaces_user_secrets` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_collaborators` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_dependabot_organization_public_key` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_dependabot_organization_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_dependabot_public_key` | ⚠️ | ✅ | ❌ | ⚠️ | ❌ | ✅ |
-| `github_dependabot_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_enterprise` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_app_token` | ⚠️ | ✅ | ✅ | ❓ | ❓ | ⚠️ |
+| `github_branch` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ⚠️ |
+| `github_branch_protection_rules` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_codespaces_organization_public_key` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_codespaces_organization_secrets` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_codespaces_public_key` | ⚠️ | ✅ | ❌ | ⚠️ | ❌ | ⚠️ |
+| `github_codespaces_secrets` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_codespaces_user_public_key` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_codespaces_user_secrets` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_collaborators` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_dependabot_organization_public_key` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_dependabot_organization_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_dependabot_public_key` | ⚠️ | ✅ | ❌ | ⚠️ | ❌ | ⚠️ |
+| `github_dependabot_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_enterprise` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ❌ |
 | `github_external_groups` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_ip_ranges` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_issue_labels` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_membership` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_organization` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_organization_app_installations` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_organization_custom_properties` | ⚠️ | ✅ | ✅ | ❌ | ❓ | ✅ |
-| `github_organization_custom_role` (🚫) | ⚠️ | ✅ | ❌ | ⚠️ | ✅ | ✅ |
-| `github_organization_external_identities` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_organization_ip_allow_list` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
+| `github_ip_ranges` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_issue_labels` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_membership` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_organization` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_organization_app_installations` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_organization_custom_properties` | ⚠️ | ✅ | ✅ | ❌ | ❓ | ⚠️ |
+| `github_organization_custom_role` (🚫) | ⚠️ | ✅ | ❌ | ⚠️ | ✅ | ⚠️ |
+| `github_organization_external_identities` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_organization_ip_allow_list` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_members` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_organization_repositories` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_organization_repository_role` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -87,38 +87,38 @@ The overall status of each resource or data source is captured in this document 
 | `github_organization_role_teams` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_organization_role_users` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_organization_roles` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_organization_security_managers` (🚫) | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_organization_team_sync_groups` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
+| `github_organization_security_managers` (🚫) | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_organization_team_sync_groups` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_teams` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_organization_webhooks` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_ref` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_release` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_release_asset` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_repositories` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
+| `github_organization_webhooks` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_ref` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_release` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_release_asset` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_repositories` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_repository` | ⚠️ | ✅ | ❓ | ⚠️ | ⚠️ | ❓ |
-| `github_repository_autolink_references` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_repository_branches` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_repository_custom_properties` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_repository_deploy_keys` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_repository_deployment_branch_policies` (🚫) | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_repository_environment_deployment_policies` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_repository_environments` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
+| `github_repository_autolink_references` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_repository_branches` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_repository_custom_properties` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_repository_deploy_keys` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_repository_deployment_branch_policies` (🚫) | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_repository_environment_deployment_policies` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_repository_environments` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
 | `github_repository_file` | ⚠️ | ✅ | ❓ | ✅ | ✅ | ❓ |
-| `github_repository_milestone` | ⚠️ | ✅ | ✅ | ⚠️ | ⚠️ | ✅ |
-| `github_repository_pages` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_repository_pull_request` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_repository_pull_requests` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
+| `github_repository_milestone` | ⚠️ | ✅ | ✅ | ⚠️ | ⚠️ | ⚠️ |
+| `github_repository_pages` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_repository_pull_request` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
+| `github_repository_pull_requests` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
 | `github_repository_teams` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_repository_webhooks` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_rest_api` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_ssh_keys` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
+| `github_repository_webhooks` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_rest_api` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_ssh_keys` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_team` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_team_members` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_team_repositories` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_tree` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
-| `github_user` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_user_external_identity` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_users` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ✅ |
+| `github_tree` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
+| `github_user` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_user_external_identity` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_users` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 
 ## Resources
 
@@ -161,7 +161,7 @@ The overall status of each resource or data source is captured in this document 
 | `github_enterprise_actions_runner_group` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_enterprise_actions_workflow_permissions` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_enterprise_ip_allow_list_entry` | ❓ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
-| `github_enterprise_organization` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_enterprise_organization` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ❌ |
 | `github_enterprise_security_analysis_settings` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_issue` | ❓ | ❌ | ❌ | ❌ | ⚠️ | ⚠️ | ⚠️ |
 | `github_issue_label` | ❓ | ✅ | ✅ | ❌ | ⚠️ | ❌ | ⚠️ |
@@ -208,7 +208,7 @@ The overall status of each resource or data source is captured in this document 
 | `github_team_repository` | ❓ | ✅ | ❌ | ❌ | ✅ | ✅ | ⚠️ |
 | `github_team_settings` | ❓ | ✅ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
 | `github_team_sync_group_mapping` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ❌ | ⚠️ |
-| `github_user_gpg_key` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ✅ |
-| `github_user_invitation_accepter` | ❓ | ❌ | ✅ | ✅ | ⚠️ | ❌ | ✅ |
+| `github_user_gpg_key` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_user_invitation_accepter` | ❓ | ❌ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
 | `github_user_ssh_key` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_workflow_repository_permissions` | ❓ | ❌ | ✅ | ❌ | ⚠️ | ❌ | ⚠️ |
