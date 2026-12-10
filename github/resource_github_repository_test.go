@@ -169,6 +169,55 @@ resource "github_repository" "test" {
 		})
 	})
 
+	t.Run("reads_merge_settings_of_archived_repositories_without_diff", func(t *testing.T) {
+		t.Parallel()
+
+		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		testRepoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
+
+		// Non-default values, so that zero values read back for an archived repository would show up as a diff.
+		config := `
+resource "github_repository" "test" {
+	name                   = "%s"
+	archived               = %s
+	visibility             = "%s"
+	allow_merge_commit     = false
+	allow_rebase_merge     = false
+	allow_squash_merge     = true
+	allow_update_branch    = true
+	delete_branch_on_merge = true
+}
+`
+
+		archivedChecks := []statecheck.StateCheck{
+			statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("archived"), knownvalue.Bool(true)),
+			statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_merge_commit"), knownvalue.Bool(false)),
+			statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_rebase_merge"), knownvalue.Bool(false)),
+			statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_squash_merge"), knownvalue.Bool(true)),
+			statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("allow_update_branch"), knownvalue.Bool(true)),
+			statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("delete_branch_on_merge"), knownvalue.Bool(true)),
+		}
+
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: fmt.Sprintf(config, testRepoName, "false", testAccConf.testRepositoryVisibility),
+				},
+				{
+					Config:            fmt.Sprintf(config, testRepoName, "true", testAccConf.testRepositoryVisibility),
+					ConfigStateChecks: archivedChecks,
+				},
+				{
+					// Refreshing an archived repository must not change the merge settings in state
+					Config:             fmt.Sprintf(config, testRepoName, "true", testAccConf.testRepositoryVisibility),
+					PlanOnly:           true,
+					ExpectNonEmptyPlan: false,
+				},
+			},
+		})
+	})
+
 	t.Run("manages_the_project_feature_for_a_repository", func(t *testing.T) {
 		t.Parallel()
 
