@@ -1361,8 +1361,8 @@ func editRepositoryWithRetry(ctx context.Context, client *github.Client, owner, 
 					tflog.Debug(ctx, "Repository is still being created, retrying PATCH", map[string]any{"owner": owner, "name": repoName})
 					return retry.RetryableError(fmt.Errorf("repository is still being created, retrying PATCH"))
 				}
-				return retry.NonRetryableError(fmt.Errorf("Error editing repository: %w", err))
 			}
+			return retry.NonRetryableError(fmt.Errorf("Error editing repository: %w", err))
 		}
 		return nil
 	})
