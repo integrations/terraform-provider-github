@@ -1337,66 +1337,6 @@ resource "github_repository" "test" {
 		})
 	})
 
-	t.Run("check_web_commit_signoff_required_organization_enabled_but_not_set", func(t *testing.T) {
-		// This test can't be run in parallel because it modifies the organization settings, which could affect other tests.
-		mustRequireWebCommitSignoffForOrganization(t, testAccConf.owner)
-
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		testRepoName := fmt.Sprintf("%scommit-signoff-%s", testResourcePrefix, randomID)
-
-		config := `
-			resource "github_repository" "test" {
-				name        = "%s"
-				description = "%s"
-				visibility  = "private"
-			}
-		`
-
-		resource.Test(t, resource.TestCase{
-			ProviderFactories: providerFactories,
-			Steps: []resource.TestStep{
-				{
-					Config: fmt.Sprintf(config, testRepoName, "foo"),
-					ConfigStateChecks: []statecheck.StateCheck{
-						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("web_commit_signoff_required"), knownvalue.Bool(true)),
-					},
-				},
-				{
-					Config: fmt.Sprintf(config, testRepoName, "bar"),
-				},
-			},
-		})
-	})
-
-	t.Run("check_allow_forking_not_set", func(t *testing.T) {
-		skipUnlessHasOrgs(t)
-		// This test can't be run in parallel because it modifies the organization settings, which could affect other tests.
-		mustDisableForkingForOrganization(t, testAccConf.owner)
-
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		testRepoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
-
-		config := `
-resource "github_repository" "private" {
-	name        = "%s"
-	description = "%s"
-	visibility  = "private"
-}
-`
-
-		resource.Test(t, resource.TestCase{
-			ProviderFactories: providerFactories,
-			Steps: []resource.TestStep{
-				{
-					Config: fmt.Sprintf(config, testRepoName, "foo"),
-					ConfigStateChecks: []statecheck.StateCheck{
-						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("allow_forking"), knownvalue.Bool(false)),
-					},
-				},
-			},
-		})
-	})
-
 	// TODO: Delete test when removing deprecated vulnerability_alerts attribute.
 	t.Run("check_vulnerability_alerts_not_set", func(t *testing.T) {
 		t.Parallel()
@@ -1516,6 +1456,80 @@ resource "github_repository" "private" {
 					ImportStateVerify: true,
 					// The organization enables secret scanning on new repositories asynchronously, so the imported value can differ from the value read straight after creation.
 					ImportStateVerifyIgnore: []string{"auto_init", "vulnerability_alerts", "ignore_vulnerability_alerts_during_read", "security_and_analysis"},
+				},
+			},
+		})
+	})
+}
+
+// TestAccGithubRepositoryOrgSettings must not call t.Parallel(), neither here nor in its subtests: the tests
+// temporarily change organization-wide settings, and Go only resumes parallel tests once every serial top-level
+// test has finished, so nothing else touches the organization while these run.
+func TestAccGithubRepositoryOrgSettings(t *testing.T) {
+	skipUnauthenticated(t)
+
+	t.Run("check_web_commit_signoff_required_organization_enabled_but_not_set", func(t *testing.T) {
+		skipUnlessHasOrgs(t)
+		mustRequireWebCommitSignoffForOrganization(t, testAccConf.owner)
+
+		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		testRepoName := fmt.Sprintf("%scommit-signoff-%s", testResourcePrefix, randomID)
+
+		config := `
+			resource "github_repository" "test" {
+				name        = "%s"
+				description = "%s"
+				visibility  = "private"
+			}
+		`
+
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: fmt.Sprintf(config, testRepoName, "foo"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New("web_commit_signoff_required"), knownvalue.Bool(true)),
+					},
+				},
+				{
+					Config: fmt.Sprintf(config, testRepoName, "bar"),
+				},
+			},
+		})
+	})
+
+	t.Run("check_allow_forking_not_set", func(t *testing.T) {
+		skipUnlessHasOrgs(t)
+		mustDisableForkingForOrganization(t, testAccConf.owner)
+
+		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		testRepoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
+
+		config := `
+resource "github_repository" "private" {
+	name        = "%s"
+	description = "%s"
+	visibility  = "private"
+}
+`
+
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: fmt.Sprintf(config, testRepoName, "foo"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("allow_forking"), knownvalue.Bool(false)),
+					},
+				},
+				{
+					// Updating an unrelated field must not send allow_forking when the organization disables it
+					Config: fmt.Sprintf(config, testRepoName, "bar"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("description"), knownvalue.StringExact("bar")),
+						statecheck.ExpectKnownValue("github_repository.private", tfjsonpath.New("allow_forking"), knownvalue.Bool(false)),
+					},
 				},
 			},
 		})
