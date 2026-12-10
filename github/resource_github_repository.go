@@ -897,7 +897,7 @@ func resourceGithubRepositoryRead(ctx context.Context, d *schema.ResourceData, m
 	return nil
 }
 
-func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
+func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	// Can only update a repository if it is not archived or the update is to
 	// archive the repository (unarchiving is not supported by the GitHub API)
 	if d.Get("archived").(bool) && !d.HasChange("archived") {
@@ -905,7 +905,8 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 		return nil
 	}
 
-	client := meta.(*Owner).v3client
+	meta, _ := m.(*Owner)
+	client := meta.v3client
 
 	if err := d.Set("etag", nil); err != nil {
 		return diag.FromErr(err)
@@ -937,7 +938,7 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 	}
 
 	repoName := d.Id()
-	owner := meta.(*Owner).name
+	owner := meta.name
 
 	repo, _, err := client.Repositories.Edit(ctx, owner, repoName, repoReq)
 	if err != nil {
@@ -1019,7 +1020,7 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 		repo = updatedRepo
 	}
 
-	if meta.(*Owner).storeEtag {
+	if meta.storeEtag {
 		// Edit responses carry the ETag of the pre-update state, so fetch the current one
 		latestRepo, resp, err := client.Repositories.Get(ctx, owner, repoName)
 		if err != nil {
@@ -1038,10 +1039,11 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 	return nil
 }
 
-func resourceGithubRepositoryDelete(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
-	client := meta.(*Owner).v3client
+func resourceGithubRepositoryDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
+	meta, _ := m.(*Owner)
+	client := meta.v3client
 	repoName := d.Id()
-	owner := meta.(*Owner).name
+	owner := meta.name
 
 	archiveOnDestroy := d.Get("archive_on_destroy").(bool)
 	if archiveOnDestroy {
@@ -1064,7 +1066,7 @@ func resourceGithubRepositoryDelete(ctx context.Context, d *schema.ResourceData,
 	return diag.FromErr(err)
 }
 
-func resourceGithubRepositoryImport(ctx context.Context, d *schema.ResourceData, meta any) ([]*schema.ResourceData, error) {
+func resourceGithubRepositoryImport(ctx context.Context, d *schema.ResourceData, m any) ([]*schema.ResourceData, error) {
 	if err := d.Set("auto_init", false); err != nil {
 		return nil, err
 	}
