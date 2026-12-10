@@ -66,7 +66,7 @@ resource "github_repository" "forked_repo" {
 - `fork` (String) Set to 'true' to create a fork of an existing repository. When set to 'true', both 'source_owner' and 'source_repo' must also be specified.
 - `gitignore_template` (String) Use the name of the template without the extension. For example, 'Haskell'.
 - `has_discussions` (Boolean) Set to 'true' to enable GitHub Discussions on the repository. Defaults to 'false'.
-- `has_downloads` (Boolean, Deprecated) Set to 'true' to enable the (deprecated) downloads features on the repository.
+- `has_downloads` (Boolean, Deprecated) This attribute has no effect, as the GitHub API no longer supports downloads on repositories.
 - `has_issues` (Boolean) Set to 'true' to enable the GitHub Issues features on the repository.
 - `has_projects` (Boolean) Set to 'true' to enable the GitHub Projects features on the repository. Per the GitHub [documentation](https://developer.github.com/v3/repos/#create) when in an organization that has disabled repository projects it will default to 'false' and will otherwise default to 'true'. If you specify 'true' when it has been disabled it will return an error.
 - `has_wiki` (Boolean) Set to 'true' to enable the GitHub Wiki features on the repository.

@@ -80,21 +80,21 @@ description: |-
 
 Read-Only:
 
-- `build_type` (String)
-- `cname` (String)
-- `custom_404` (Boolean)
-- `html_url` (String)
-- `source` (List of Object) (see [below for nested schema](#nestedobjatt--pages--source))
-- `status` (String)
-- `url` (String)
+- `build_type` (String) The process used to build the site, either `legacy` or `workflow`.
+- `cname` (String) The custom domain of the site.
+- `custom_404` (Boolean) Whether the site has a custom 404 page.
+- `html_url` (String) The URL of the published site.
+- `source` (List of Object) The source branch and directory the site is built from. (see [below for nested schema](#nestedobjatt--pages--source))
+- `status` (String) The status of the latest site build.
+- `url` (String) The API URL of the site.
 
 <a id="nestedobjatt--pages--source"></a>
 ### Nested Schema for `pages.source`
 
 Read-Only:
 
-- `branch` (String)
-- `path` (String)
+- `branch` (String) The branch GitHub Pages is built from.
+- `path` (String) The directory on the branch GitHub Pages is built from.
 
 
 
