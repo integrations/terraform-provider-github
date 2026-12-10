@@ -130,7 +130,7 @@ func TestAccGithubRepository(t *testing.T) {
 					ResourceName:            "github_repository.test",
 					ImportState:             true,
 					ImportStateVerify:       true,
-					ImportStateVerifyIgnore: []string{"auto_init", "etag", "vulnerability_alerts", "ignore_vulnerability_alerts_during_read"},
+					ImportStateVerifyIgnore: []string{"auto_init", "vulnerability_alerts", "ignore_vulnerability_alerts_during_read"},
 				},
 			},
 		})
@@ -1515,7 +1515,7 @@ resource "github_repository" "private" {
 					ImportState:       true,
 					ImportStateVerify: true,
 					// The organization enables secret scanning on new repositories asynchronously, so the imported value can differ from the value read straight after creation.
-					ImportStateVerifyIgnore: []string{"auto_init", "etag", "vulnerability_alerts", "ignore_vulnerability_alerts_during_read", "security_and_analysis"},
+					ImportStateVerifyIgnore: []string{"auto_init", "vulnerability_alerts", "ignore_vulnerability_alerts_during_read", "security_and_analysis"},
 				},
 			},
 		})
