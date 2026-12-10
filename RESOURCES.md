@@ -54,7 +54,7 @@ The overall status of each resource or data source is captured in this document 
 | `github_actions_secrets` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
 | `github_actions_variables` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
 | `github_app` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ✅ |
-| `github_app_token` | ⚠️ | ✅ | ✅ | ❓ | ❓ | ⚠️ |
+| `github_app_token` | ⚠️ | ✅ | ✅ | ❌ | ❓ | ⚠️ |
 | `github_branch` | ⚠️ | ✅ | ❌ | ✅ | ✅ | ⚠️ |
 | `github_branch_protection_rules` | ⚠️ | ✅ | ✅ | ✅ | ✅ | ⚠️ |
 | `github_codespaces_organization_public_key` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
@@ -76,7 +76,7 @@ The overall status of each resource or data source is captured in this document 
 | `github_organization` | ⚠️ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
 | `github_organization_app_installations` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_custom_properties` | ⚠️ | ✅ | ✅ | ❌ | ❓ | ⚠️ |
-| `github_organization_custom_role` (🚫) | ⚠️ | ✅ | ❌ | ⚠️ | ✅ | ⚠️ |
+| `github_organization_custom_role` (🚫) | ⚠️ | ✅ | ❌ | ⚠️ | ❌ | ⚠️ |
 | `github_organization_external_identities` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_ip_allow_list` | ⚠️ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_members` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -170,7 +170,7 @@ The overall status of each resource or data source is captured in this document 
 | `github_organization_block` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_custom_properties` | ❓ | ❌ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_custom_role` (🚫) | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
-| `github_organization_project` (🚫) | ❓ | ❌ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_organization_project` (🚫) | ❓ | ❌ | ✅ | ✅ | ❌ | ❓ | ⚠️ |
 | `github_organization_repository_role` | ❓ | ✅ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_role` | ❓ | ✅ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_role_team` | ❓ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ⚠️ |
@@ -181,7 +181,7 @@ The overall status of each resource or data source is captured in this document 
 | `github_organization_settings` | ❓ | ❌ | ❌ | ✅ | ⚠️ | ✅ | ⚠️ |
 | `github_organization_webhook` | ❓ | ✅ | ❌ | ✅ | ⚠️ | ❌ | ⚠️ |
 | `github_project_card` (🚫) | ❓ | ❌ | ✅ | ✅ | ⚠️ | ❌ | ⚠️ |
-| `github_project_column` (🚫) | ❓ | ❌ | ✅ | ✅ | ⚠️ | ✅ | ⚠️ |
+| `github_project_column` (🚫) | ❓ | ❌ | ✅ | ✅ | ❌ | ❓ | ⚠️ |
 | `github_release` | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | `github_repository` | ❓ | ❓ | ❓ | ❓ | ⚠️ | ⚠️ | ❓ |
 | `github_repository_autolink_reference` | ❓ | ❌ | ❌ | ❌ | ⚠️ | ❌ | ⚠️ |
