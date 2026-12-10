@@ -87,7 +87,7 @@ generatedocs:
 	@cd tools; go generate ./...
 
 validatedocs:
-	@cd tools; go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs validate --provider-dir ..
+	@cd tools; go run github.com/hashicorp/terraform-plugin-docs/cmd/tfplugindocs validate --provider-dir .. --provider-name github
 
 fmtdocs:
 	@rumdl fmt ./docs
