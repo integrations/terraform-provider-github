@@ -345,7 +345,7 @@ func defaultTeamReviewAssignmentSettings(id string) githubv4.UpdateTeamReviewAss
 		Enabled:         githubv4.Boolean(false),
 		Algorithm:       &roundRobinAlgo,
 		TeamMemberCount: new(githubv4.Int(1)),
-		NotifyTeam:      githubv4.NewBoolean(true),
+		NotifyTeam:      new(githubv4.Boolean(true)),
 	}
 }
 
