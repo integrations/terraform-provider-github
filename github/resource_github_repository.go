@@ -834,9 +834,15 @@ func resourceGithubRepositoryCreate(ctx context.Context, d *schema.ResourceData,
 	}
 
 	// Fetch final repo state after all mutations and set Computed fields
-	finalRepo, _, err := client.Repositories.Get(ctx, owner, d.Id())
+	finalRepo, resp, err := client.Repositories.Get(ctx, owner, d.Id())
 	if err != nil {
 		return diag.FromErr(err)
+	}
+
+	if meta.storeEtag {
+		if err := d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
 	}
 
 	if diags := setResourceFieldsFromRepo(ctx, d, client, owner, finalRepo); diags.HasError() {
@@ -1011,6 +1017,18 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 			return diag.FromErr(err)
 		}
 		repo = updatedRepo
+	}
+
+	if meta.(*Owner).storeEtag {
+		// Edit responses carry the ETag of the pre-update state, so fetch the current one
+		latestRepo, resp, err := client.Repositories.Get(ctx, owner, repoName)
+		if err != nil {
+			return diag.FromErr(err)
+		}
+		if err := d.Set("etag", resp.Header.Get("ETag")); err != nil {
+			return diag.FromErr(err)
+		}
+		repo = latestRepo
 	}
 
 	if diags := setResourceFieldsFromRepo(ctx, d, client, owner, repo); diags.HasError() {
