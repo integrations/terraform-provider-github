@@ -888,6 +888,7 @@ func resourceGithubRepositoryRead(ctx context.Context, d *schema.ResourceData, m
 		}
 		return diag.FromErr(err)
 	}
+	d.SetId(repo.GetName()) // GitHub redirects a renamed repository's old name, so the name can differ from the ID
 
 	if meta.storeEtag {
 		if err := d.Set("etag", resp.Header.Get("ETag")); err != nil {
