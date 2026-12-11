@@ -1960,6 +1960,32 @@ func TestEditRepositoryWithRetry(t *testing.T) {
 	}
 }
 
+func TestGithubRepositoryReadFollowsRename(t *testing.T) {
+	t.Parallel()
+
+	// GitHub redirects the old name to the renamed repository
+	ts, _ := recordRequests(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"name":"new-name","visibility":"private"}`)
+	})
+	meta := &Owner{name: "owner", v3client: mustCreateTestGitHubClient(t, ts.URL)}
+
+	d := schema.TestResourceDataRaw(t, resourceGithubRepository().Schema, map[string]any{
+		"name": "old-name",
+	})
+	d.SetId("old-name")
+
+	if diags := resourceGithubRepositoryRead(t.Context(), d, meta); diags.HasError() {
+		t.Fatalf("expected no error, got: %v", diags)
+	}
+
+	if got := d.Id(); got != "new-name" {
+		t.Errorf("expected the ID to follow the rename to %q, got %q", "new-name", got)
+	}
+	if got := d.Get("name"); got != "new-name" {
+		t.Errorf("expected name %q, got %q", "new-name", got)
+	}
+}
+
 func TestGithubRepositoryUpdateSkipsVisibilityAlreadyApplied(t *testing.T) {
 	t.Parallel()
 
