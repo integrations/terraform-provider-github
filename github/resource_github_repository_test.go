@@ -1679,9 +1679,9 @@ func Test_expandPages(t *testing.T) {
 	})
 }
 
-// recordRepositoryRequests serves a minimal GitHub API and records
+// recordRequests serves respond as a GitHub API and records
 // "METHOD path body" for every request in order.
-func recordRepositoryRequests(t *testing.T) (*httptest.Server, func() []string) {
+func recordRequests(t *testing.T, respond http.HandlerFunc) (*httptest.Server, func() []string) {
 	t.Helper()
 
 	var mu sync.Mutex
@@ -1694,15 +1694,7 @@ func recordRepositoryRequests(t *testing.T) (*httptest.Server, func() []string) 
 		mu.Unlock()
 
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		switch {
-		case r.Method == http.MethodPatch:
-			fmt.Fprint(w, `{"name":"repo","visibility":"internal","archived":true}`)
-		case strings.HasSuffix(r.URL.Path, "/vulnerability-alerts"):
-			w.WriteHeader(http.StatusNoContent)
-		default:
-			w.WriteHeader(http.StatusNotFound)
-			fmt.Fprint(w, `{"message":"Not Found"}`)
-		}
+		respond(w, r)
 	}))
 	t.Cleanup(ts.Close)
 
@@ -1713,6 +1705,35 @@ func recordRepositoryRequests(t *testing.T) (*httptest.Server, func() []string) 
 	}
 }
 
+// recordRepositoryRequests serves a minimal GitHub API that answers every
+// PATCH with an archived internal repository.
+func recordRepositoryRequests(t *testing.T) (*httptest.Server, func() []string) {
+	t.Helper()
+
+	return recordRequests(t, func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPatch:
+			fmt.Fprint(w, `{"name":"repo","visibility":"internal","archived":true}`)
+		case strings.HasSuffix(r.URL.Path, "/vulnerability-alerts"):
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+			fmt.Fprint(w, `{"message":"Not Found"}`)
+		}
+	})
+}
+
+// patchRequests returns the PATCH requests among requests.
+func patchRequests(requests []string) []string {
+	var patches []string
+	for _, r := range requests {
+		if strings.HasPrefix(r, "PATCH ") {
+			patches = append(patches, r)
+		}
+	}
+	return patches
+}
+
 func TestGithubRepositoryUpdateArchivesLast(t *testing.T) {
 	t.Parallel()
 
@@ -1721,7 +1742,7 @@ func TestGithubRepositoryUpdateArchivesLast(t *testing.T) {
 
 	d := schema.TestResourceDataRaw(t, resourceGithubRepository().Schema, map[string]any{
 		"name":       "repo",
-		"visibility": "internal",
+		"visibility": "private",
 		"archived":   true,
 	})
 	d.SetId("repo")
@@ -1749,7 +1770,7 @@ func TestGithubRepositoryUpdateArchivesLast(t *testing.T) {
 			t.Errorf("repository archived before the other updates were applied: %s", p)
 		}
 	}
-	if !strings.Contains(strings.Join(patches[:len(patches)-1], "\n"), `"visibility":"internal"`) {
+	if !strings.Contains(strings.Join(patches[:len(patches)-1], "\n"), `"visibility":"private"`) {
 		t.Errorf("expected the visibility PATCH before the archive PATCH, got: %v", patches)
 	}
 }
@@ -1829,6 +1850,95 @@ func TestGithubRepositoryDeleteArchivesWithMinimalPayload(t *testing.T) {
 	want := []string{`PATCH /repos/owner/repo {"archived":true}`}
 	if len(got) != 1 || got[0] != want[0] {
 		t.Errorf("want %v, got %v", want, got)
+	}
+}
+
+// respondWithPrivateRepository answers every request with a private repository,
+// as GitHub does right after creating one.
+func respondWithPrivateRepository(w http.ResponseWriter, r *http.Request) {
+	if r.Method == http.MethodPost {
+		w.WriteHeader(http.StatusCreated)
+	}
+	fmt.Fprint(w, `{"name":"repo","visibility":"private"}`)
+}
+
+func TestGithubRepositoryCreateSendsVisibilityOnlyWhenItDiffers(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		visibility     string
+		wantVisibility bool
+	}{
+		{visibility: "private", wantVisibility: false},
+		{visibility: "internal", wantVisibility: true},
+	} {
+		t.Run(tc.visibility, func(t *testing.T) {
+			t.Parallel()
+
+			ts, requests := recordRequests(t, respondWithPrivateRepository)
+			meta := &Owner{name: "owner", v3client: mustCreateTestGitHubClient(t, ts.URL)}
+
+			d := schema.TestResourceDataRaw(t, resourceGithubRepository().Schema, map[string]any{
+				"name":       "repo",
+				"visibility": tc.visibility,
+			})
+
+			if diags := resourceGithubRepositoryCreate(t.Context(), d, meta); diags.HasError() {
+				t.Fatalf("expected no error, got: %v", diags)
+			}
+
+			patches := patchRequests(requests())
+			if len(patches) != 1 {
+				t.Fatalf("expected one PATCH after creating the repository, got: %v", patches)
+			}
+			wantField := fmt.Sprintf(`"visibility":%q`, tc.visibility)
+			if got := strings.Contains(patches[0], wantField); got != tc.wantVisibility {
+				t.Errorf("created as private, configured %s: want %s in PATCH = %t, got PATCH: %s", tc.visibility, wantField, tc.wantVisibility, patches[0])
+			}
+		})
+	}
+}
+
+func TestGithubRepositoryUpdateSkipsVisibilityAlreadyApplied(t *testing.T) {
+	t.Parallel()
+
+	ts, requests := recordRequests(t, func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprint(w, `{"name":"repo","visibility":"internal"}`)
+	})
+	meta := &Owner{name: "owner", v3client: mustCreateTestGitHubClient(t, ts.URL)}
+
+	r := resourceGithubRepository()
+	r.CustomizeDiff = nil // needs raw plan data, which the test cannot provide
+	prior := schema.TestResourceDataRaw(t, r.Schema, map[string]any{
+		"name":       "repo",
+		"visibility": "private",
+	})
+	prior.SetId("repo")
+	state := prior.State()
+	diff, err := r.Diff(t.Context(), state, terraform.NewResourceConfigRaw(map[string]any{
+		"name":       "repo",
+		"visibility": "internal",
+	}), meta)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, err := schema.InternalMap(r.Schema).Data(state, diff)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if diags := resourceGithubRepositoryUpdate(t.Context(), d, meta); diags.HasError() {
+		t.Fatalf("expected no error, got: %v", diags)
+	}
+
+	patches := patchRequests(requests())
+	if len(patches) == 0 {
+		t.Fatal("expected PATCH requests, got none")
+	}
+	for _, p := range patches {
+		if strings.Contains(p, `"visibility"`) {
+			t.Errorf("repository is already internal, so no PATCH should send visibility, got: %s", p)
+		}
 	}
 }
 

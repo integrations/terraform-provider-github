@@ -819,6 +819,11 @@ func resourceGithubRepositoryCreate(ctx context.Context, d *schema.ResourceData,
 		}
 	}
 
+	// Only a template-created repository can differ, as the template API knows only private or public
+	if upstreamRepo.GetVisibility() == repoReq.GetVisibility() {
+		repoReq.Visibility = nil
+	}
+
 	tflog.Info(ctx, "Patching repository to ensure all configurations are applied", map[string]any{"owner": owner, "name": repoName})
 	err := editRepositoryWithRetry(ctx, client, owner, repoName, repoReq) // This addresses timing issues with Internal repos created from a Template
 	if err != nil {
@@ -1006,7 +1011,10 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 	}
 
 	if d.HasChanges("visibility", "private") {
-		repoReq.Visibility = new(visibility)
+		// GitHub rejects a visibility the repository already has
+		if repo.GetVisibility() != visibility {
+			repoReq.Visibility = new(visibility)
+		}
 		repoReq.AllowForking = allowForking
 
 		tflog.Debug(ctx, "Updating repository visibility", map[string]any{"from": repo.GetVisibility(), "to": visibility})
@@ -1017,9 +1025,6 @@ func resourceGithubRepositoryUpdate(ctx context.Context, d *schema.ResourceData,
 					// A template generation or other repository operation may still be running.
 					if strings.Contains(ghErr.Error(), "A previous repository operation is still in progress") {
 						return nil, false, nil
-					}
-					if strings.Contains(ghErr.Error(), fmt.Sprintf("Visibility is already %s", visibility)) {
-						return repo, true, nil
 					}
 				}
 				return nil, false, err
