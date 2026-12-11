@@ -923,6 +923,44 @@ resource "github_repository" "test" {
 		)
 	})
 
+	for _, strategy := range []struct{ allow, prefix string }{
+		{allow: "allow_squash_merge", prefix: "squash_merge"},
+		{allow: "allow_merge_commit", prefix: "merge"},
+	} {
+		t.Run(fmt.Sprintf("accepts_unknown_%s_commit_title_when_disabled", strategy.prefix), func(t *testing.T) {
+			t.Parallel()
+
+			randomID := acctest.RandString(testRandomIDLength)
+			testRepoName := fmt.Sprintf("%sunknown-title-%s", testResourcePrefix, randomID)
+
+			// terraform_data's output is unknown until apply, where it resolves the title to null
+			config := fmt.Sprintf(`
+			resource "terraform_data" "title" {
+				input = "unused"
+			}
+
+			resource "github_repository" "test" {
+				name                   = "%s"
+				visibility             = "%s"
+				%s                     = false
+				%s_commit_title        = terraform_data.title.output == "" ? "PR_TITLE" : null
+			}
+`, testRepoName, testAccConf.testRepositoryVisibility, strategy.allow, strategy.prefix)
+
+			resource.Test(t, resource.TestCase{
+				ProviderFactories: providerFactories,
+				Steps: []resource.TestStep{
+					{
+						Config: config,
+						ConfigStateChecks: []statecheck.StateCheck{
+							statecheck.ExpectKnownValue("github_repository.test", tfjsonpath.New(strategy.allow), knownvalue.Bool(false)),
+						},
+					},
+				},
+			})
+		})
+	}
+
 	t.Run("create_and_modify_squash_merge_commit_strategy_without_error", func(t *testing.T) {
 		t.Parallel()
 
