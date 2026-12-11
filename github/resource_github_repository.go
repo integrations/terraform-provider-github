@@ -531,9 +531,16 @@ func customDiffFunction(ctx context.Context, diff *schema.ResourceDiff, v any) e
 		}
 	}
 
+	// An unknown value may still resolve to null, so only a known, non-null value counts as set
+	rawConfig := diff.GetRawConfig()
+	isSet := func(attr string) bool {
+		v := rawConfig.GetAttr(attr)
+		return !v.IsNull() && v.IsKnown()
+	}
+
 	// We need to check the `allow_squash_merge` flag by checking if the `squash_merge_commit_title` and `squash_merge_commit_message` are set in the configuration.
-	isSquashMergeCommitTitleSet := !diff.GetRawConfig().GetAttr("squash_merge_commit_title").IsNull()
-	isSquashMergeCommitMessageSet := !diff.GetRawConfig().GetAttr("squash_merge_commit_message").IsNull()
+	isSquashMergeCommitTitleSet := isSet("squash_merge_commit_title")
+	isSquashMergeCommitMessageSet := isSet("squash_merge_commit_message")
 	if (isSquashMergeCommitMessageSet || isSquashMergeCommitTitleSet) && diff.NewValueKnown("allow_squash_merge") {
 		allowSquashMerge, _ := diff.Get("allow_squash_merge").(bool)
 		if !allowSquashMerge {
@@ -542,8 +549,8 @@ func customDiffFunction(ctx context.Context, diff *schema.ResourceDiff, v any) e
 	}
 
 	// We need to check the `allow_merge_commit` flag by checking if the `merge_commit_title` and `merge_commit_message` are set in the configuration.
-	isMergeCommitTitleSet := !diff.GetRawConfig().GetAttr("merge_commit_title").IsNull()
-	isMergeCommitMessageSet := !diff.GetRawConfig().GetAttr("merge_commit_message").IsNull()
+	isMergeCommitTitleSet := isSet("merge_commit_title")
+	isMergeCommitMessageSet := isSet("merge_commit_message")
 	if (isMergeCommitMessageSet || isMergeCommitTitleSet) && diff.NewValueKnown("allow_merge_commit") {
 		allowMergeCommit, _ := diff.Get("allow_merge_commit").(bool)
 		if !allowMergeCommit {
