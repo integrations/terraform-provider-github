@@ -40,11 +40,11 @@ func resourceGithubActionsOrganizationVariableRepositories() *schema.Resource {
 }
 
 func resourceGithubActionsOrganizationVariableRepositoriesCreateOrUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 
@@ -69,11 +69,11 @@ func resourceGithubActionsOrganizationVariableRepositoriesCreateOrUpdate(ctx con
 }
 
 func resourceGithubActionsOrganizationVariableRepositoriesRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 
@@ -107,11 +107,11 @@ func resourceGithubActionsOrganizationVariableRepositoriesRead(ctx context.Conte
 }
 
 func resourceGithubActionsOrganizationVariableRepositoriesDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 

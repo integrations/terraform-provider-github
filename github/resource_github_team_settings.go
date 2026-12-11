@@ -83,8 +83,8 @@ func resourceGithubTeamSettings() *schema.Resource {
 
 func resourceGithubTeamSettingsCreate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 	graphql := meta.v4client
 
@@ -172,8 +172,8 @@ func resourceGithubTeamSettingsCreate(ctx context.Context, d *schema.ResourceDat
 
 func resourceGithubTeamSettingsRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	if err := checkOrganization(meta); err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	graphql := meta.v4client

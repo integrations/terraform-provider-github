@@ -41,9 +41,8 @@ func resourceGithubOrganizationRoleTeam() *schema.Resource {
 
 func resourceGithubOrganizationRoleTeamCreate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -53,7 +52,7 @@ func resourceGithubOrganizationRoleTeamCreate(ctx context.Context, d *schema.Res
 	roleId := int64(roleIdInt)
 	teamSlug, _ := d.Get("team_slug").(string)
 
-	_, err = client.Organizations.AssignOrgRoleToTeam(ctx, orgName, teamSlug, roleId)
+	_, err := client.Organizations.AssignOrgRoleToTeam(ctx, orgName, teamSlug, roleId)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -65,9 +64,8 @@ func resourceGithubOrganizationRoleTeamCreate(ctx context.Context, d *schema.Res
 
 func resourceGithubOrganizationRoleTeamRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -125,9 +123,8 @@ func resourceGithubOrganizationRoleTeamRead(ctx context.Context, d *schema.Resou
 
 func resourceGithubOrganizationRoleTeamDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -137,7 +134,7 @@ func resourceGithubOrganizationRoleTeamDelete(ctx context.Context, d *schema.Res
 	roleId := int64(roleIdInt)
 	teamSlug, _ := d.Get("team_slug").(string)
 
-	_, err = client.Organizations.RemoveOrgRoleFromTeam(ctx, orgName, teamSlug, roleId)
+	_, err := client.Organizations.RemoveOrgRoleFromTeam(ctx, orgName, teamSlug, roleId)
 	if err != nil {
 		return diag.FromErr(fmt.Errorf("Error deleting organization role team %d %s: %w", roleId, teamSlug, err))
 	}

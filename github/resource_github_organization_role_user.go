@@ -41,9 +41,8 @@ func resourceGithubOrganizationRoleUser() *schema.Resource {
 
 func resourceGithubOrganizationRoleUserCreate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -53,7 +52,7 @@ func resourceGithubOrganizationRoleUserCreate(ctx context.Context, d *schema.Res
 	roleId := int64(roleIdInt)
 	login, _ := d.Get("login").(string)
 
-	_, err = client.Organizations.AssignOrgRoleToUser(ctx, orgName, login, roleId)
+	_, err := client.Organizations.AssignOrgRoleToUser(ctx, orgName, login, roleId)
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -65,9 +64,8 @@ func resourceGithubOrganizationRoleUserCreate(ctx context.Context, d *schema.Res
 
 func resourceGithubOrganizationRoleUserRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -125,9 +123,8 @@ func resourceGithubOrganizationRoleUserRead(ctx context.Context, d *schema.Resou
 
 func resourceGithubOrganizationRoleUserDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -137,7 +134,7 @@ func resourceGithubOrganizationRoleUserDelete(ctx context.Context, d *schema.Res
 	roleId := int64(roleIdInt)
 	login, _ := d.Get("login").(string)
 
-	_, err = client.Organizations.RemoveOrgRoleFromUser(ctx, orgName, login, roleId)
+	_, err := client.Organizations.RemoveOrgRoleFromUser(ctx, orgName, login, roleId)
 	if err != nil {
 		return diag.FromErr(fmt.Errorf("Error deleting organization role user %d %s: %w", roleId, login, err))
 	}

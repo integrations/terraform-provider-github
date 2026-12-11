@@ -73,9 +73,8 @@ func resourceGithubTeamRepositoryCreate(ctx context.Context, d *schema.ResourceD
 	orgId := meta.id
 	orgName := meta.name
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	// The given team id could be an id or a slug
@@ -112,9 +111,8 @@ func resourceGithubTeamRepositoryRead(ctx context.Context, d *schema.ResourceDat
 	orgId := meta.id
 	orgName := meta.name
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	teamIdString, repoName, err := parseID2(d.Id())
@@ -171,9 +169,8 @@ func resourceGithubTeamRepositoryRead(ctx context.Context, d *schema.ResourceDat
 
 func resourceGithubTeamRepositoryUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -214,9 +211,8 @@ func resourceGithubTeamRepositoryUpdate(ctx context.Context, d *schema.ResourceD
 
 func resourceGithubTeamRepositoryDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client

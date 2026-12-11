@@ -60,9 +60,8 @@ func resourceGithubOrganizationRole() *schema.Resource {
 
 func resourceGithubOrganizationRoleCreate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -104,9 +103,8 @@ func resourceGithubOrganizationRoleCreate(ctx context.Context, d *schema.Resourc
 
 func resourceGithubOrganizationRoleRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -156,9 +154,8 @@ func resourceGithubOrganizationRoleRead(ctx context.Context, d *schema.ResourceD
 
 func resourceGithubOrganizationRoleUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -198,9 +195,8 @@ func resourceGithubOrganizationRoleUpdate(ctx context.Context, d *schema.Resourc
 
 func resourceGithubOrganizationRoleDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client

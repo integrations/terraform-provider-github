@@ -26,15 +26,11 @@ func dataSourceGithubDependabotOrganizationPublicKey() *schema.Resource {
 
 func dataSourceGithubDependabotOrganizationPublicKeyRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	client := meta.v3client
-	owner := meta.name
-
-	publicKey, _, err := client.Dependabot.GetOrgPublicKey(ctx, owner)
+	publicKey, _, err := meta.v3client.Dependabot.GetOrgPublicKey(ctx, meta.name)
 	if err != nil {
 		return diag.FromErr(err)
 	}

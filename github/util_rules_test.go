@@ -73,15 +73,15 @@ func TestFlattenRulesBasicRules(t *testing.T) {
 	}
 
 	// Should contain the rules
-	if creation, ok := rulesMap["creation"].(bool); !ok || !creation {
+	if creation, _ := rulesMap["creation"].(bool); !creation {
 		t.Errorf("Expected creation rule to be true, got %v (%T)", rulesMap["creation"], rulesMap["creation"])
 	}
 
-	if deletion, ok := rulesMap["deletion"].(bool); !ok || !deletion {
+	if deletion, _ := rulesMap["deletion"].(bool); !deletion {
 		t.Errorf("Expected deletion rule to be true, got %v (%T)", rulesMap["deletion"], rulesMap["deletion"])
 	}
 
-	if requiredLinearHistory, ok := rulesMap["required_linear_history"].(bool); !ok || !requiredLinearHistory {
+	if requiredLinearHistory, _ := rulesMap["required_linear_history"].(bool); !requiredLinearHistory {
 		t.Errorf("Expected required_linear_history rule to be true, got %v (%T)", rulesMap["required_linear_history"], rulesMap["required_linear_history"])
 	}
 
@@ -89,7 +89,7 @@ func TestFlattenRulesBasicRules(t *testing.T) {
 		t.Errorf("Expected required_signatures rule to be false, got %v (%T)", rulesMap["required_signatures"], rulesMap["required_signatures"])
 	}
 
-	if nonFastForward, ok := rulesMap["non_fast_forward"].(bool); !ok || !nonFastForward {
+	if nonFastForward, _ := rulesMap["non_fast_forward"].(bool); !nonFastForward {
 		t.Errorf("Expected non_fast_forward rule to be true, got %v (%T)", rulesMap["non_fast_forward"], rulesMap["non_fast_forward"])
 	}
 }

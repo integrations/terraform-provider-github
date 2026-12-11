@@ -56,9 +56,8 @@ func resourceGithubMembership() *schema.Resource {
 
 func resourceGithubMembershipCreateOrUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -98,9 +97,8 @@ func resourceGithubMembershipCreateOrUpdate(ctx context.Context, d *schema.Resou
 
 func resourceGithubMembershipRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -151,9 +149,8 @@ func resourceGithubMembershipRead(ctx context.Context, d *schema.ResourceData, m
 
 func resourceGithubMembershipDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -173,8 +170,7 @@ func resourceGithubMembershipDelete(ctx context.Context, d *schema.ResourceData,
 
 		// Check to make sure this member still has access to the organization before downgrading.
 		// If we don't do this, the member would just be re-added to the organization.
-		var membership *github.Membership
-		membership, _, err = client.Organizations.GetOrgMembership(ctx, username, orgName)
+		membership, _, err := client.Organizations.GetOrgMembership(ctx, username, orgName)
 		if err != nil {
 			if ghErr, ok := errors.AsType[*github.ErrorResponse](err); ok {
 				if ghErr.Response.StatusCode == http.StatusNotFound {
@@ -201,26 +197,27 @@ func resourceGithubMembershipDelete(ctx context.Context, d *schema.ResourceData,
 		_, _, err = client.Organizations.EditOrgMembership(ctx, username, orgName, &github.Membership{
 			Role: new(downgradeTo),
 		})
-	} else {
-		tflog.Info(ctx, fmt.Sprintf("Revoking '%s' membership for '%s'", orgName, username), map[string]any{
-			"org_name": orgName,
-			"username": username,
-		})
-		_, err = client.Organizations.RemoveOrgMembership(ctx, username, orgName)
-		if err != nil {
-			if ghErr, ok := errors.AsType[*github.ErrorResponse](err); ok {
-				if ghErr.Response.StatusCode == http.StatusNotFound {
-					tflog.Info(ctx, fmt.Sprintf("Not removing '%s' membership for '%s' because they are not a member of the org anymore", orgName, username), map[string]any{
-						"org_name": orgName,
-						"username": username,
-					})
-					return nil
-				}
-			}
-
-			return diag.FromErr(err)
-		}
+		return diag.FromErr(err)
 	}
 
-	return diag.FromErr(err)
+	tflog.Info(ctx, fmt.Sprintf("Revoking '%s' membership for '%s'", orgName, username), map[string]any{
+		"org_name": orgName,
+		"username": username,
+	})
+	_, err := client.Organizations.RemoveOrgMembership(ctx, username, orgName)
+	if err != nil {
+		if ghErr, ok := errors.AsType[*github.ErrorResponse](err); ok {
+			if ghErr.Response.StatusCode == http.StatusNotFound {
+				tflog.Info(ctx, fmt.Sprintf("Not removing '%s' membership for '%s' because they are not a member of the org anymore", orgName, username), map[string]any{
+					"org_name": orgName,
+					"username": username,
+				})
+				return nil
+			}
+		}
+
+		return diag.FromErr(err)
+	}
+
+	return nil
 }

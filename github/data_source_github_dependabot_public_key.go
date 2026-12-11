@@ -35,9 +35,7 @@ func dataSourceGithubDependabotPublicKeyRead(ctx context.Context, d *schema.Reso
 	owner := meta.name
 	log.Printf("[INFO] Refreshing GitHub Dependabot Public Key from: %s/%s", owner, repository)
 
-	client := meta.v3client
-
-	publicKey, _, err := client.Dependabot.GetRepoPublicKey(ctx, owner, repository)
+	publicKey, _, err := meta.v3client.Dependabot.GetRepoPublicKey(ctx, owner, repository)
 	if err != nil {
 		return diag.FromErr(err)
 	}

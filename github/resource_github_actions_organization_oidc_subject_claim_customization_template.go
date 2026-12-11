@@ -36,7 +36,7 @@ func resourceGithubActionsOrganizationOIDCSubjectClaimCustomizationTemplateCreat
 	orgName := meta.name
 	ctx := context.Background()
 
-	err := checkOrganization(m)
+	err := checkOrganization(meta)
 	if err != nil {
 		return err
 	}
@@ -67,7 +67,7 @@ func resourceGithubActionsOrganizationOIDCSubjectClaimCustomizationTemplateRead(
 	ctx := context.Background()
 	orgName := meta.name
 
-	err := checkOrganization(m)
+	err := checkOrganization(meta)
 	if err != nil {
 		return err
 	}
@@ -92,7 +92,7 @@ func resourceGithubActionsOrganizationOIDCSubjectClaimCustomizationTemplateDelet
 	orgName := meta.name
 	ctx := context.Background()
 
-	err := checkOrganization(m)
+	err := checkOrganization(meta)
 	if err != nil {
 		return err
 	}

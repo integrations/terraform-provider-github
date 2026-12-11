@@ -279,12 +279,12 @@ func flattenPublicIPs(ips []any) []any {
 }
 
 func resourceGithubActionsHostedRunnerCreate(d *schema.ResourceData, m any) error {
-	err := checkOrganization(m)
+	meta, _ := m.(*Owner)
+	err := checkOrganization(meta)
 	if err != nil {
 		return err
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	orgName := meta.name
 	ctx := context.Background()
@@ -351,12 +351,12 @@ func resourceGithubActionsHostedRunnerCreate(d *schema.ResourceData, m any) erro
 }
 
 func resourceGithubActionsHostedRunnerRead(d *schema.ResourceData, m any) error {
-	err := checkOrganization(m)
+	meta, _ := m.(*Owner)
+	err := checkOrganization(meta)
 	if err != nil {
 		return err
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	orgName := meta.name
 	runnerID := d.Id()
@@ -454,12 +454,12 @@ func resourceGithubActionsHostedRunnerRead(d *schema.ResourceData, m any) error 
 }
 
 func resourceGithubActionsHostedRunnerUpdate(d *schema.ResourceData, m any) error {
-	err := checkOrganization(m)
+	meta, _ := m.(*Owner)
+	err := checkOrganization(meta)
 	if err != nil {
 		return err
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	orgName := meta.name
 	runnerID := d.Id()
@@ -514,12 +514,12 @@ func resourceGithubActionsHostedRunnerUpdate(d *schema.ResourceData, m any) erro
 }
 
 func resourceGithubActionsHostedRunnerDelete(d *schema.ResourceData, m any) error {
-	err := checkOrganization(m)
+	meta, _ := m.(*Owner)
+	err := checkOrganization(meta)
 	if err != nil {
 		return err
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	orgName := meta.name
 	ctx := context.Background()

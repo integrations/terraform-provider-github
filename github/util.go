@@ -101,8 +101,7 @@ func checkOrganizationOK(meta *Owner) (bool, diag.Diagnostics) {
 	return true, nil
 }
 
-func checkOrganization(m any) error {
-	meta, _ := m.(*Owner)
+func checkOrganization(meta *Owner) error {
 	if !meta.IsOrganization {
 		return fmt.Errorf("this resource can only be used in the context of an organization, %q is a user", meta.name)
 	}

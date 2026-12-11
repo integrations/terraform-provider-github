@@ -72,9 +72,8 @@ func resourceGithubEMUGroupMappingCreate(ctx context.Context, d *schema.Resource
 	meta, _ := m.(*Owner)
 	tflog.Trace(ctx, "Creating EMU group mapping")
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 	client := meta.v3client
 	orgName := meta.name
@@ -149,9 +148,8 @@ func resourceGithubEMUGroupMappingRead(ctx context.Context, d *schema.ResourceDa
 	ctx = tflog.SetField(ctx, "resource_id", d.Id())
 	tflog.Trace(ctx, "Reading EMU group mapping")
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 	client := meta.v3client
 	orgName := meta.name
@@ -216,9 +214,8 @@ func resourceGithubEMUGroupMappingUpdate(ctx context.Context, d *schema.Resource
 	ctx = tflog.SetField(ctx, "resource_id", d.Id())
 	tflog.Trace(ctx, "Updating EMU group mapping")
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v3client
@@ -271,9 +268,8 @@ func resourceGithubEMUGroupMappingDelete(ctx context.Context, d *schema.Resource
 		"resource_id": d.Id(),
 	})
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 	client := meta.v3client
 	orgName := meta.name
@@ -290,7 +286,7 @@ func resourceGithubEMUGroupMappingDelete(ctx context.Context, d *schema.Resource
 		"resource_id": d.Id(),
 	})
 
-	_, err = client.Teams.RemoveConnectedExternalGroup(ctx, orgName, teamSlugStr)
+	_, err := client.Teams.RemoveConnectedExternalGroup(ctx, orgName, teamSlugStr)
 	if err != nil {
 		return diag.FromErr(err)
 	}

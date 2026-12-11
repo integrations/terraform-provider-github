@@ -31,11 +31,8 @@ func dataSourceGithubActionsPublicKey() *schema.Resource {
 func dataSourceGithubActionsPublicKeyRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
 	repository, _ := d.Get("repository").(string)
-	owner := meta.name
 
-	client := meta.v3client
-
-	publicKey, _, err := client.Actions.GetRepoPublicKey(ctx, owner, repository)
+	publicKey, _, err := meta.v3client.Actions.GetRepoPublicKey(ctx, meta.name, repository)
 	if err != nil {
 		return diag.FromErr(err)
 	}

@@ -43,9 +43,8 @@ func dataSourceGithubOrganizationCustomRoleRead(ctx context.Context, d *schema.R
 	client := meta.v3client
 	orgName := meta.name
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	// ListCustomRepoRoles returns a list of all custom repository roles for an organization.

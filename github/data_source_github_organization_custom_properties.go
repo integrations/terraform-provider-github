@@ -54,9 +54,8 @@ func dataSourceGithubOrganizationCustomPropertiesRead(ctx context.Context, d *sc
 	client := meta.v3client
 	orgName := meta.name
 
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	propertyName, _ := d.Get("property_name").(string)
