@@ -38,16 +38,16 @@ func resourceGithubActionsOrganizationVariableRepository() *schema.Resource {
 }
 
 func resourceGithubActionsOrganizationVariableRepositoryCreate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 
-	variableName := d.Get("variable_name").(string)
-	repoID := d.Get("repository_id").(int)
+	variableName, _ := d.Get("variable_name").(string)
+	repoID, _ := d.Get("repository_id").(int)
 
 	repository := &github.Repository{
 		ID: new(int64(repoID)),
@@ -68,16 +68,17 @@ func resourceGithubActionsOrganizationVariableRepositoryCreate(ctx context.Conte
 }
 
 func resourceGithubActionsOrganizationVariableRepositoryRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 
-	variableName := d.Get("variable_name").(string)
-	repoID := int64(d.Get("repository_id").(int))
+	variableName, _ := d.Get("variable_name").(string)
+	repoIDInt, _ := d.Get("repository_id").(int)
+	repoID := int64(repoIDInt)
 
 	opt := &github.ListOptions{
 		PerPage: meta.maxPerPage,
@@ -108,16 +109,16 @@ func resourceGithubActionsOrganizationVariableRepositoryRead(ctx context.Context
 }
 
 func resourceGithubActionsOrganizationVariableRepositoryDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 
-	variableName := d.Get("variable_name").(string)
-	repoID := d.Get("repository_id").(int)
+	variableName, _ := d.Get("variable_name").(string)
+	repoID, _ := d.Get("repository_id").(int)
 
 	repository := &github.Repository{
 		ID: new(int64(repoID)),

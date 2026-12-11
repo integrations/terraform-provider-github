@@ -51,9 +51,8 @@ func dataSourceGithubOrganizationIpAllowList() *schema.Resource {
 
 func dataSourceGithubOrganizationIpAllowListRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 	meta, _ := m.(*Owner)
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
 	client := meta.v4client
@@ -114,8 +113,7 @@ func dataSourceGithubOrganizationIpAllowListRead(ctx context.Context, d *schema.
 	}
 
 	d.SetId(string(query.Organization.ID))
-	err = d.Set("ip_allow_list", ipAllowList)
-	if err != nil {
+	if err := d.Set("ip_allow_list", ipAllowList); err != nil {
 		return diag.FromErr(err)
 	}
 

@@ -24,16 +24,13 @@ func dataSourceGithubActionsOrganizationPublicKey() *schema.Resource {
 	}
 }
 
-func dataSourceGithubActionsOrganizationPublicKeyRead(ctx context.Context, d *schema.ResourceData, meta any) diag.Diagnostics {
-	err := checkOrganization(meta)
-	if err != nil {
-		return diag.FromErr(err)
+func dataSourceGithubActionsOrganizationPublicKeyRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	client := meta.(*Owner).v3client
-	owner := meta.(*Owner).name
-
-	publicKey, _, err := client.Actions.GetOrgPublicKey(ctx, owner)
+	publicKey, _, err := meta.v3client.Actions.GetOrgPublicKey(ctx, meta.name)
 	if err != nil {
 		return diag.FromErr(err)
 	}

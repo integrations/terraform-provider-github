@@ -40,20 +40,22 @@ func resourceGithubActionsOrganizationVariableRepositories() *schema.Resource {
 }
 
 func resourceGithubActionsOrganizationVariableRepositoriesCreateOrUpdate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 
-	variableName := d.Get("variable_name").(string)
+	variableName, _ := d.Get("variable_name").(string)
 	repoIDs := []int64{}
 
-	ids := d.Get("selected_repository_ids").(*schema.Set).List()
-	for _, id := range ids {
-		repoIDs = append(repoIDs, int64(id.(int)))
+	if s, ok := d.Get("selected_repository_ids").(*schema.Set); ok {
+		for _, id := range s.List() {
+			idInt, _ := id.(int)
+			repoIDs = append(repoIDs, int64(idInt))
+		}
 	}
 
 	_, err := client.Actions.SetSelectedReposForOrgVariable(ctx, owner, variableName, repoIDs)
@@ -67,15 +69,15 @@ func resourceGithubActionsOrganizationVariableRepositoriesCreateOrUpdate(ctx con
 }
 
 func resourceGithubActionsOrganizationVariableRepositoriesRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 
-	variableName := d.Get("variable_name").(string)
+	variableName, _ := d.Get("variable_name").(string)
 
 	repoIDs := []int64{}
 	opt := &github.ListOptions{
@@ -105,11 +107,11 @@ func resourceGithubActionsOrganizationVariableRepositoriesRead(ctx context.Conte
 }
 
 func resourceGithubActionsOrganizationVariableRepositoriesDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta, _ := m.(*Owner)
 	client := meta.v3client
 	owner := meta.name
 

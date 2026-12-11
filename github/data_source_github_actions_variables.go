@@ -61,15 +61,17 @@ func dataSourceGithubActionsVariablesRead(ctx context.Context, d *schema.Resourc
 	var repoName string
 
 	if fullName, ok := d.GetOk("full_name"); ok {
-		var err error
-		owner, repoName, err = splitRepoFullName(fullName.(string))
+		fullNameStr, _ := fullName.(string)
+		o, r, err := splitRepoFullName(fullNameStr)
 		if err != nil {
 			return diag.FromErr(err)
 		}
+		owner = o
+		repoName = r
 	}
 
 	if name, ok := d.GetOk("name"); ok {
-		repoName = name.(string)
+		repoName, _ = name.(string)
 	}
 
 	if repoName == "" {
