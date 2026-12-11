@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/google/go-github/v92/github"
 	"github.com/hashicorp/go-cty/cty"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/terraform"
@@ -1894,6 +1895,66 @@ func TestGithubRepositoryCreateSendsVisibilityOnlyWhenItDiffers(t *testing.T) {
 			wantField := fmt.Sprintf(`"visibility":%q`, tc.visibility)
 			if got := strings.Contains(patches[0], wantField); got != tc.wantVisibility {
 				t.Errorf("created as private, configured %s: want %s in PATCH = %t, got PATCH: %s", tc.visibility, wantField, tc.wantVisibility, patches[0])
+			}
+		})
+	}
+}
+
+func TestEditRepositoryWithRetry(t *testing.T) {
+	t.Parallel()
+
+	for _, tc := range []struct {
+		name        string
+		firstStatus int
+		firstBody   string
+		wantPatches int
+		wantErr     string
+	}{
+		{
+			name:        "retries_while_previous_operation_runs",
+			firstStatus: http.StatusUnprocessableEntity,
+			firstBody:   `{"message":"Validation Failed","errors":[{"resource":"Repository","code":"custom","message":"A previous repository operation is still in progress"}]}`,
+			wantPatches: 2,
+		},
+		{
+			name:        "fails_on_other_validation_errors",
+			firstStatus: http.StatusUnprocessableEntity,
+			firstBody:   `{"message":"Validation Failed","errors":[{"resource":"Repository","code":"custom","message":"Visibility can't be changed"}]}`,
+			wantPatches: 1,
+			wantErr:     "Visibility can't be changed",
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+
+			var mu sync.Mutex
+			patches := 0
+			ts, _ := recordRequests(t, func(w http.ResponseWriter, r *http.Request) {
+				mu.Lock()
+				patches++
+				first := patches == 1
+				mu.Unlock()
+				if first {
+					w.WriteHeader(tc.firstStatus)
+					fmt.Fprint(w, tc.firstBody)
+					return
+				}
+				fmt.Fprint(w, `{"name":"repo"}`)
+			})
+			client := mustCreateTestGitHubClient(t, ts.URL)
+
+			err := editRepositoryWithRetry(t.Context(), client, "owner", "repo", &github.Repository{Description: new("d")})
+
+			switch {
+			case tc.wantErr == "" && err != nil:
+				t.Errorf("expected no error, got: %v", err)
+			case tc.wantErr != "" && (err == nil || !strings.Contains(err.Error(), tc.wantErr)):
+				t.Errorf("expected an error containing %q, got: %v", tc.wantErr, err)
+			}
+			mu.Lock()
+			defer mu.Unlock()
+			if patches != tc.wantPatches {
+				t.Errorf("expected %d PATCH requests, got %d", tc.wantPatches, patches)
 			}
 		})
 	}
