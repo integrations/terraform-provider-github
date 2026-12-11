@@ -11,12 +11,11 @@ import (
 )
 
 func TestAccGithubEnterpriseRulesetDataSource(t *testing.T) {
+	skipUnlessAccEnterprise(t)
 	t.Parallel()
 
 	t.Run("queries an enterprise ruleset without error", func(t *testing.T) {
 		t.Parallel()
-
-		skipUnlessEnterprise(t)
 
 		ruleset := mustCreateTestEnterpriseRuleset(t)
 

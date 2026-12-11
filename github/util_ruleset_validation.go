@@ -176,9 +176,58 @@ func validateRulesetConditions(ctx context.Context, d *schema.ResourceDiff) erro
 	return nil
 }
 
+// bypassActorTypesWithID are the actor types GitHub identifies by `actor_id`. Every
+// other actor type is ID-less: GitHub ignores the ID or expects it to be null.
+var bypassActorTypesWithID = []string{"Integration", "RepositoryRole", "Team", "User"}
+
 func validateRulesetBypassActors(ctx context.Context, d *schema.ResourceDiff) error {
+	if !d.NewValueKnown("bypass_actors") {
+		tflog.Debug(ctx, "Bypass actors not known yet, skipping validation")
+		return nil
+	}
+
+	bypassActors := d.Get("bypass_actors").([]any)
+	for i, raw := range bypassActors {
+		actor, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if !d.NewValueKnown(fmt.Sprintf("bypass_actors.%d.actor_type", i)) || !d.NewValueKnown(fmt.Sprintf("bypass_actors.%d.actor_id", i)) {
+			continue
+		}
+
+		actorType, _ := actor["actor_type"].(string)
+		actorID, _ := actor["actor_id"].(int)
+		if err := validateBypassActorID(i, actorType, actorID); err != nil {
+			return err
+		}
+	}
+
+	// The target can be unknown during planning, e.g. when it comes from another
+	// resource. d.Get then returns "", which must not fail the target check below.
+	if !d.NewValueKnown("target") {
+		tflog.Debug(ctx, "Target not known yet, skipping target-dependent bypass actor validation")
+		return nil
+	}
+
 	target := github.RulesetTarget(d.Get("target").(string))
-	return validateBypassActorsForTarget(ctx, target, d.Get("bypass_actors").([]any))
+	return validateBypassActorsForTarget(ctx, target, bypassActors)
+}
+
+// validateBypassActorID requires a positive `actor_id` for actor types GitHub identifies
+// by ID and rejects one for ID-less actor types. An unset `actor_id` reads as 0.
+func validateBypassActorID(index int, actorType string, actorID int) error {
+	if slices.Contains(bypassActorTypesWithID, actorType) {
+		if actorID < 1 {
+			return fmt.Errorf("bypass_actors.%d: actor_id must be a positive ID for the %q actor type", index, actorType)
+		}
+		return nil
+	}
+
+	if actorID != 0 {
+		return fmt.Errorf("bypass_actors.%d: actor_id must not be set for the %q actor type", index, actorType)
+	}
+	return nil
 }
 
 // validateBypassActorsForTarget rejects the `pull_request` bypass mode where GitHub does

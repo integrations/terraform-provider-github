@@ -12,8 +12,23 @@ import (
 
 type createTestEnterpriseRulesetOptionsFunc func(*github.RepositoryRuleset)
 
+// skipUnlessAccEnterprise skips the calling test unless acceptance tests run in
+// enterprise mode. Call it at the entry of the top-level test, before any subtest
+// reads testAccConf, which is nil when TF_ACC is unset.
+func skipUnlessAccEnterprise(t *testing.T) {
+	t.Helper()
+
+	if testAccConf == nil {
+		t.Skip("Skipping as TF_ACC is not set")
+	}
+
+	skipUnlessEnterprise(t)
+}
+
 // mustCreateTestEnterpriseRuleset creates a minimal active branch ruleset on the test
-// enterprise and removes it again once the test finishes.
+// enterprise and removes it again once the test finishes. The repository condition
+// only matches the ruleset's own unique name, so the ruleset never applies to a real
+// repository and cannot block other tests.
 func mustCreateTestEnterpriseRuleset(t *testing.T, f ...createTestEnterpriseRulesetOptionsFunc) *github.RepositoryRuleset {
 	t.Helper()
 
@@ -33,7 +48,7 @@ func mustCreateTestEnterpriseRuleset(t *testing.T, f ...createTestEnterpriseRule
 				Exclude: []string{},
 			},
 			RepositoryName: &github.RepositoryRulesetRepositoryNamesConditionParameters{
-				Include: []string{"~ALL"},
+				Include: []string{name},
 				Exclude: []string{},
 			},
 			RefName: &github.RepositoryRulesetRefConditionParameters{

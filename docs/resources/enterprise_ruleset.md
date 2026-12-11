@@ -176,7 +176,7 @@ resource "github_enterprise_ruleset" "production_by_property" {
 
 ### Required
 
-- `enforcement` (String) The enforcement level of the ruleset. `evaluate` allows admins to test rules before enforcing them. Possible values are `disabled`, `active`, and `evaluate`.
+- `enforcement` (String) The enforcement level of the ruleset. `evaluate` allows admins to test rules before enforcing them and is not available for the `repository` target. Possible values are `disabled`, `active`, and `evaluate`.
 - `enterprise_slug` (String) The slug of the enterprise the ruleset belongs to.
 - `name` (String) The name of the ruleset.
 - `rules` (Block List, Min: 1, Max: 1) Rules within the ruleset. Rules are target specific: `branch` and `tag` targets accept the ref lifecycle and merge requirement rules, `push` targets accept the file content rules, and `repository` targets accept the `repository_*` rules. Using a rule that the target does not support fails at plan time. (see [below for nested schema](#nestedblock--rules))
@@ -470,7 +470,7 @@ Required:
 
 Optional:
 
-- `actor_id` (Number) The ID of the actor that can bypass a ruleset. Must be omitted for ID-less actor types: `OrganizationAdmin`, `EnterpriseOwner`, and `DeployKey` — the GitHub API does not use an ID for these types and will ignore any value set.
+- `actor_id` (Number) The ID of the actor that can bypass a ruleset. Required for the `Integration`, `RepositoryRole` and `Team` actor types. Must be omitted for the ID-less actor types `OrganizationAdmin`, `EnterpriseOwner` and `DeployKey`.
 
 
 <a id="nestedblock--conditions"></a>

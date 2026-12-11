@@ -311,3 +311,46 @@ func Test_validateBypassActorsForTarget(t *testing.T) {
 		})
 	}
 }
+
+func Test_validateBypassActorID(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name      string
+		actorType string
+		actorID   int
+		errorMsg  string
+	}{
+		{name: "team with id", actorType: "Team", actorID: 42},
+		{name: "integration with id", actorType: "Integration", actorID: 1},
+		{name: "repository role with id", actorType: "RepositoryRole", actorID: 5},
+		{name: "team without id", actorType: "Team", errorMsg: `bypass_actors.0: actor_id must be a positive ID for the "Team" actor type`},
+		{name: "integration with negative id", actorType: "Integration", actorID: -1, errorMsg: `bypass_actors.0: actor_id must be a positive ID for the "Integration" actor type`},
+		{name: "organization admin without id", actorType: "OrganizationAdmin"},
+		{name: "enterprise owner without id", actorType: "EnterpriseOwner"},
+		{name: "deploy key without id", actorType: bypassActorTypeDeployKey},
+		{name: "organization admin with id", actorType: "OrganizationAdmin", actorID: 1, errorMsg: `bypass_actors.0: actor_id must not be set for the "OrganizationAdmin" actor type`},
+		{name: "deploy key with id", actorType: bypassActorTypeDeployKey, actorID: 3, errorMsg: `bypass_actors.0: actor_id must not be set for the "DeployKey" actor type`},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			err := validateBypassActorID(0, tt.actorType, tt.actorID)
+
+			if tt.errorMsg == "" {
+				if err != nil {
+					t.Fatalf("expected no error, got %v", err)
+				}
+				return
+			}
+			if err == nil {
+				t.Fatalf("expected error %q, got nil", tt.errorMsg)
+			}
+			if err.Error() != tt.errorMsg {
+				t.Errorf("expected error %q, got %q", tt.errorMsg, err.Error())
+			}
+		})
+	}
+}

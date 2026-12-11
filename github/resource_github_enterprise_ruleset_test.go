@@ -30,7 +30,7 @@ resource "github_enterprise_ruleset" "test" {
     }
 
     repository_name {
-      include = ["~ALL"]
+      include = ["%[2]s"]
       exclude = []
     }
 
@@ -67,7 +67,7 @@ resource "github_enterprise_ruleset" "test" {
     }
 
     repository_name {
-      include = ["~ALL"]
+      include = ["%[2]s"]
       exclude = []
     }
 
@@ -84,6 +84,7 @@ resource "github_enterprise_ruleset" "test" {
 `
 
 func TestAccGithubEnterpriseRuleset(t *testing.T) {
+	skipUnlessAccEnterprise(t)
 	t.Parallel()
 
 	t.Run("creates a branch ruleset without error", func(t *testing.T) {
@@ -136,7 +137,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 
@@ -222,7 +223,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 
@@ -274,7 +275,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 			  }
@@ -328,7 +329,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 			  }
@@ -389,7 +390,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    organization_id = [data.github_organization.test.id]
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[3]s"]
 			      exclude = []
 			    }
 
@@ -428,7 +429,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			  enterprise_slug = "%s"
 			  name            = "%s"
 			  target          = "branch"
-			  enforcement     = "active"
+			  enforcement     = "disabled"
 
 			  conditions {
 			    organization_property {
@@ -502,7 +503,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 
@@ -601,7 +602,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 
@@ -649,7 +650,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 
@@ -695,7 +696,7 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 			    }
 
 			    repository_name {
-			      include = ["~ALL"]
+			      include = ["%[2]s"]
 			      exclude = []
 			    }
 
@@ -725,6 +726,106 @@ func TestAccGithubEnterpriseRuleset(t *testing.T) {
 				{
 					Config:      config,
 					ExpectError: regexp.MustCompile(`only one of ` + "`" + `conditions\.0\.repository_name,conditions\.0\.repository_property` + "`" + ` can be specified`),
+				},
+			},
+		})
+	})
+
+	t.Run("rejects evaluate enforcement on a repository target", func(t *testing.T) {
+		t.Parallel()
+
+		name := fmt.Sprintf("%senterprise-repo-eval-%s", testResourcePrefix, acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum))
+		config := fmt.Sprintf(`
+			resource "github_enterprise_ruleset" "test" {
+			  enterprise_slug = "%s"
+			  name            = "%s"
+			  target          = "repository"
+			  enforcement     = "evaluate"
+
+			  conditions {
+			    organization_name {
+			      include = ["~ALL"]
+			      exclude = []
+			    }
+
+			    repository_name {
+			      include = ["%[2]s"]
+			      exclude = []
+			    }
+			  }
+
+			  rules {
+			    repository_delete = true
+			  }
+			}
+		`, testAccConf.enterpriseSlug, name)
+
+		resource.Test(t, resource.TestCase{
+			PreCheck:          func() { skipUnlessEnterprise(t) },
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config:      config,
+					ExpectError: regexp.MustCompile(`enforcement "evaluate" is not available for the "repository" target`),
+				},
+			},
+		})
+	})
+
+	t.Run("accepts a pull_request bypass actor while the target is unknown", func(t *testing.T) {
+		t.Parallel()
+
+		name := fmt.Sprintf("%senterprise-unknown-target-%s", testResourcePrefix, acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum))
+		// terraform_data.output is unknown until apply, so the target is unknown at plan time.
+		config := fmt.Sprintf(`
+			resource "terraform_data" "target" {
+			  input = "branch"
+			}
+
+			resource "github_enterprise_ruleset" "test" {
+			  enterprise_slug = "%s"
+			  name            = "%s"
+			  target          = terraform_data.target.output
+			  enforcement     = "active"
+
+			  bypass_actors {
+			    actor_type  = "OrganizationAdmin"
+			    bypass_mode = "pull_request"
+			  }
+
+			  conditions {
+			    organization_name {
+			      include = ["~ALL"]
+			      exclude = []
+			    }
+
+			    repository_name {
+			      include = ["%[2]s"]
+			      exclude = []
+			    }
+
+			    ref_name {
+			      include = ["~ALL"]
+			      exclude = []
+			    }
+			  }
+
+			  rules {
+			    creation = true
+			  }
+			}
+		`, testAccConf.enterpriseSlug, name)
+
+		resource.Test(t, resource.TestCase{
+			PreCheck:          func() { skipUnlessEnterprise(t) },
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: config,
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue(enterpriseRulesetResource, tfjsonpath.New("target"), knownvalue.StringExact("branch")),
+						statecheck.ExpectKnownValue(enterpriseRulesetResource, tfjsonpath.New("bypass_actors").AtSliceIndex(0).AtMapKey("bypass_mode"), knownvalue.StringExact("pull_request")),
+					},
 				},
 			},
 		})

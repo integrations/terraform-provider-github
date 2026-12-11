@@ -76,7 +76,7 @@ func resourceGithubEnterpriseRuleset() *schema.Resource {
 				Type:             schema.TypeString,
 				Required:         true,
 				ValidateDiagFunc: validation.ToDiagFunc(validation.StringInSlice([]string{"disabled", "active", "evaluate"}, false)),
-				Description:      "The enforcement level of the ruleset. `evaluate` allows admins to test rules before enforcing them. Possible values are `disabled`, `active`, and `evaluate`.",
+				Description:      "The enforcement level of the ruleset. `evaluate` allows admins to test rules before enforcing them and is not available for the `repository` target. Possible values are `disabled`, `active`, and `evaluate`.",
 			},
 			"bypass_actors": {
 				Type:             schema.TypeList, // The GitHub API returns these sorted by actor_id, so order is suppressed rather than enforced.
@@ -89,7 +89,7 @@ func resourceGithubEnterpriseRuleset() *schema.Resource {
 							Type:        schema.TypeInt,
 							Optional:    true,
 							Default:     nil,
-							Description: "The ID of the actor that can bypass a ruleset. Must be omitted for ID-less actor types: `OrganizationAdmin`, `EnterpriseOwner`, and `DeployKey` — the GitHub API does not use an ID for these types and will ignore any value set.",
+							Description: "The ID of the actor that can bypass a ruleset. Required for the `Integration`, `RepositoryRole` and `Team` actor types. Must be omitted for the ID-less actor types `OrganizationAdmin`, `EnterpriseOwner` and `DeployKey`.",
 						},
 						"actor_type": {
 							Type:             schema.TypeString,
@@ -156,7 +156,8 @@ func resourceGithubEnterpriseRuleset() *schema.Resource {
 							ExactlyOneOf: enterpriseRulesetOrganizationSelectors,
 							Description:  "The organization IDs that the ruleset applies to. One of these IDs must match for the condition to pass.",
 							Elem: &schema.Schema{
-								Type: schema.TypeInt,
+								Type:             schema.TypeInt,
+								ValidateDiagFunc: validation.ToDiagFunc(validation.IntAtLeast(1)),
 							},
 						},
 						"organization_property": {
@@ -412,9 +413,10 @@ func resourceGithubEnterpriseRuleset() *schema.Resource {
 													Elem: &schema.Resource{
 														Schema: map[string]*schema.Schema{
 															"id": {
-																Type:        schema.TypeInt,
-																Required:    true,
-																Description: "The ID of the reviewer that must review.",
+																Type:             schema.TypeInt,
+																Required:         true,
+																ValidateDiagFunc: validation.ToDiagFunc(validation.IntAtLeast(1)),
+																Description:      "The ID of the reviewer that must review.",
 															},
 															"type": {
 																Type:             schema.TypeString,
@@ -433,9 +435,10 @@ func resourceGithubEnterpriseRuleset() *schema.Resource {
 													Elem:        &schema.Schema{Type: schema.TypeString},
 												},
 												"minimum_approvals": {
-													Type:        schema.TypeInt,
-													Required:    true,
-													Description: "Minimum number of approvals required from this reviewer. Set to 0 to make approval optional.",
+													Type:             schema.TypeInt,
+													Required:         true,
+													ValidateDiagFunc: validation.ToDiagFunc(validation.IntAtLeast(0)),
+													Description:      "Minimum number of approvals required from this reviewer. Set to 0 to make approval optional.",
 												},
 											},
 										},
@@ -570,9 +573,10 @@ func resourceGithubEnterpriseRuleset() *schema.Resource {
 										Elem: &schema.Resource{
 											Schema: map[string]*schema.Schema{
 												"repository_id": {
-													Type:        schema.TypeInt,
-													Required:    true,
-													Description: "The repository in which the workflow is defined.",
+													Type:             schema.TypeInt,
+													Required:         true,
+													ValidateDiagFunc: validation.ToDiagFunc(validation.IntAtLeast(1)),
+													Description:      "The repository in which the workflow is defined.",
 												},
 												"path": {
 													Type:             schema.TypeString,
@@ -1032,6 +1036,10 @@ func resourceGithubEnterpriseRulesetImport(ctx context.Context, d *schema.Resour
 }
 
 func resourceGithubEnterpriseRulesetDiff(ctx context.Context, d *schema.ResourceDiff, _ any) error {
+	if err := validateEnterpriseRulesetEnforcement(d); err != nil {
+		return err
+	}
+
 	if err := validateRulesetConditions(ctx, d); err != nil {
 		return err
 	}
@@ -1041,6 +1049,20 @@ func resourceGithubEnterpriseRulesetDiff(ctx context.Context, d *schema.Resource
 	}
 
 	return validateRulesetBypassActors(ctx, d)
+}
+
+// validateEnterpriseRulesetEnforcement rejects the `evaluate` enforcement for the
+// `repository` target, which GitHub does not support.
+func validateEnterpriseRulesetEnforcement(d *schema.ResourceDiff) error {
+	if !d.NewValueKnown("target") || !d.NewValueKnown("enforcement") {
+		return nil
+	}
+
+	if d.Get("target").(string) == string(github.RulesetTargetRepository) && d.Get("enforcement").(string) == "evaluate" {
+		return fmt.Errorf("enforcement %q is not available for the %q target", "evaluate", github.RulesetTargetRepository)
+	}
+
+	return nil
 }
 
 // resourceGithubEnterpriseRulesetObject builds the API payload for an enterprise ruleset.
