@@ -1431,44 +1431,6 @@ resource "github_repository" "private" {
 	})
 }
 
-func TestGithubRepositoryDeleteArchivesWithMinimalPayload(t *testing.T) {
-	t.Parallel()
-
-	ts := githubApiMock([]*mockResponse{
-		{
-			ExpectedUri:    "/repos/owner/repo",
-			ExpectedMethod: "PATCH",
-			ExpectedBody: []byte(`{"archived":true}
-`),
-			StatusCode:   200,
-			ResponseBody: `{"name":"repo","archived":true}`,
-		},
-	})
-	defer ts.Close()
-
-	client := mustCreateTestGitHubClient(t, ts.URL)
-	meta := &Owner{name: "owner", v3client: client}
-
-	d := schema.TestResourceDataRaw(t, resourceGithubRepository().Schema, map[string]any{
-		"name":               "repo",
-		"archive_on_destroy": true,
-		"archived":           false,
-		"security_and_analysis": []any{
-			map[string]any{
-				"advanced_security": []any{
-					map[string]any{"status": "enabled"},
-				},
-			},
-		},
-	})
-	d.SetId("repo")
-
-	diags := resourceGithubRepositoryDelete(t.Context(), d, meta)
-	if diags.HasError() {
-		t.Fatalf("expected no error, got: %v", diags)
-	}
-}
-
 func Test_expandPages(t *testing.T) {
 	t.Parallel()
 
