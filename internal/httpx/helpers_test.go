@@ -173,6 +173,6 @@ type testBackoff struct {
 	stop bool
 }
 
-func (b *testBackoff) Next() (time.Duration, bool) {
+func (b *testBackoff) Next(uint64) (time.Duration, bool) {
 	return b.next, b.stop
 }

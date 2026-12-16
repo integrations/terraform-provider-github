@@ -106,9 +106,9 @@ type retryTransport struct {
 // RoundTrip implements the [http.RoundTripper] interface for the [retryTransport]. It retries failed requests using the configured backoff strategy.
 func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 	backoff := &retryAfterBackoff{inner: newBackoff(t.opts)}
-	var bo retry.Backoff = backoff
+	var bo retry.Backoff = backoff.Next
 	if deadline, ok := req.Context().Deadline(); ok {
-		bo = &deadlineBackoff{inner: backoff, deadline: deadline}
+		bo = (&deadlineBackoff{inner: backoff.Next, deadline: deadline}).Next
 	}
 
 	var resp *http.Response
@@ -167,9 +167,14 @@ func (t *retryTransport) RoundTrip(req *http.Request) (*http.Response, error) {
 		_ = req.Body.Close()
 	}
 
-	// Cleanup error used for retryable 5xx responses so we don't return a server error when the request was actually successful
+	// Cleanup error used for retryable 5xx responses so we don't return a server error when the request was actually successful.
+	// When the context ends during backoff sleep, retry.Do joins context.Cause with the last error, so preserve the context cause instead of swallowing it.
 	if errors.Is(err, errRetryServerError) {
-		err = nil
+		if ctxErr := context.Cause(req.Context()); ctxErr != nil && errors.Is(err, ctxErr) {
+			err = ctxErr
+		} else {
+			err = nil
+		}
 	}
 
 	// Clean up any lingering 5xx response if the context was canceled during backoff sleep
@@ -227,7 +232,7 @@ func newBackoff(opts retryOptions) retry.Backoff {
 	return b
 }
 
-// retryAfterBackoff is a [retry.Backoff] that wraps another backoff and allows for a per try minimum wait to be set, which is used to implement retry after semantics.
+// retryAfterBackoff wraps another [retry.Backoff] and allows for a per try minimum wait to be set, which is used to implement retry after semantics.
 type retryAfterBackoff struct {
 	inner    retry.Backoff
 	override time.Duration
@@ -242,9 +247,9 @@ func (b *retryAfterBackoff) overrideMin(d time.Duration) {
 	b.override = d
 }
 
-// Next implements the [retry.Backoff] interface for the [retryAfterBackoff]. It returns the next wait duration and whether to stop retrying. It ensures that the wait duration is at least the retry after wait duration set by [overrideMin].
-func (b *retryAfterBackoff) Next() (time.Duration, bool) {
-	d, stop := b.inner.Next()
+// Next returns the next wait duration and whether to stop retrying, implementing [retry.Backoff]. It ensures that the wait duration is at least the retry after wait duration set by [overrideMin].
+func (b *retryAfterBackoff) Next(attempt uint64) (time.Duration, bool) {
+	d, stop := b.inner(attempt)
 	if stop {
 		return 0, true
 	}
@@ -255,15 +260,15 @@ func (b *retryAfterBackoff) Next() (time.Duration, bool) {
 	return max(d, o), false
 }
 
-// deadlineBackoff is a [retry.Backoff] that stops retrying when the next wait would not complete before the deadline, so the caller gets the last real response or error rather than a context deadline error.
+// deadlineBackoff wraps another [retry.Backoff] and stops retrying when the next wait would not complete before the deadline, so the caller gets the last real response or error rather than a context deadline error.
 type deadlineBackoff struct {
 	inner    retry.Backoff
 	deadline time.Time
 }
 
-// Next implements the [retry.Backoff] interface for the [deadlineBackoff]. It stops if sleeping for the next wait would reach the deadline.
-func (b *deadlineBackoff) Next() (time.Duration, bool) {
-	d, stop := b.inner.Next()
+// Next returns the next wait duration and whether to stop retrying, implementing [retry.Backoff]. It stops if sleeping for the next wait would reach the deadline.
+func (b *deadlineBackoff) Next(attempt uint64) (time.Duration, bool) {
+	d, stop := b.inner(attempt)
 	if stop {
 		return 0, true
 	}
