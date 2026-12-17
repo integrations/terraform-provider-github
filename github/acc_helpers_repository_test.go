@@ -114,6 +114,39 @@ func mustCreateTestRepositoryFile(t *testing.T, repo *github.Repository, path, c
 	return resp
 }
 
+func mustUpdateTestRepositoryFile(t *testing.T, repo *github.Repository, path, content string, f ...createTestRepositoryFileOptionsFunc) *github.RepositoryContentResponse {
+	t.Helper()
+
+	req := &github.RepositoryContentFileOptions{
+		Message: new(fmt.Sprintf("Update %s", path)),
+		Content: []byte(content),
+		Branch:  new(repo.GetDefaultBranch()),
+	}
+
+	for _, fn := range f {
+		if fn != nil {
+			fn(req)
+		}
+	}
+
+	// Unless the caller provides the file's SHA, look it up on the branch being updated.
+	if req.SHA == nil {
+		file, _, _, err := testAccConf.meta.v3client.Repositories.GetContents(t.Context(), testAccConf.meta.name, repo.GetName(), path, &github.RepositoryContentGetOptions{Ref: req.GetBranch()})
+		if err != nil {
+			t.Fatalf("failed to read %s of test repository %s: %v", path, repo.GetName(), err)
+		}
+
+		req.SHA = file.SHA
+	}
+
+	resp, _, err := testAccConf.meta.v3client.Repositories.UpdateFile(t.Context(), testAccConf.meta.name, repo.GetName(), path, req)
+	if err != nil {
+		t.Fatalf("failed to update %s in test repository %s: %v", path, repo.GetName(), err)
+	}
+
+	return resp
+}
+
 func mustDeleteRepositoryFile(t *testing.T, repo *github.Repository, path string) {
 	t.Helper()
 
@@ -152,6 +185,47 @@ func mustCreateTestRepositoryBranch(t *testing.T, repo *github.Repository) strin
 	}
 
 	return name
+}
+
+// mustRewriteTestRepositoryBranchHistory force pushes the branch to a new root commit with the same tree, so the
+// content is unchanged but every previous commit is no longer reachable from the branch. It returns the new commit SHA.
+func mustRewriteTestRepositoryBranchHistory(t *testing.T, repo *github.Repository, branch string) string {
+	t.Helper()
+
+	ref := fmt.Sprintf("refs/heads/%s", branch)
+
+	head, _, err := testAccConf.meta.v3client.Git.GetRef(t.Context(), testAccConf.meta.name, repo.GetName(), ref)
+	if err != nil {
+		t.Fatalf("failed to get branch %s of test repository %s: %v", branch, repo.GetName(), err)
+	}
+
+	headCommit, _, err := testAccConf.meta.v3client.Git.GetCommit(t.Context(), testAccConf.meta.name, repo.GetName(), head.GetObject().GetSHA())
+	if err != nil {
+		t.Fatalf("failed to get head commit of branch %s of test repository %s: %v", branch, repo.GetName(), err)
+	}
+
+	rewritten, _, err := testAccConf.meta.v3client.Git.CreateCommit(t.Context(), testAccConf.meta.name, repo.GetName(), github.Commit{
+		Message: new("Rewrite history"),
+		Tree:    &github.Tree{SHA: headCommit.GetTree().SHA},
+		Author:  &github.CommitAuthor{Name: new("Terraform Provider GitHub"), Email: new("terraform-provider-github@example.com")},
+	}, nil)
+	if err != nil {
+		t.Fatalf("failed to create root commit for test repository %s: %v", repo.GetName(), err)
+	}
+
+	if _, _, err := testAccConf.meta.v3client.Git.UpdateRef(t.Context(), testAccConf.meta.name, repo.GetName(), ref, github.UpdateRef{SHA: rewritten.GetSHA(), Force: new(true)}); err != nil {
+		t.Fatalf("failed to force update branch %s of test repository %s: %v", branch, repo.GetName(), err)
+	}
+
+	return rewritten.GetSHA()
+}
+
+func mustDeleteTestRepositoryBranch(t *testing.T, repo *github.Repository, branch string) {
+	t.Helper()
+
+	if _, err := testAccConf.meta.v3client.Git.DeleteRef(t.Context(), testAccConf.meta.name, repo.GetName(), fmt.Sprintf("refs/heads/%s", branch)); err != nil {
+		t.Fatalf("failed to delete branch %s of test repository %s: %v", branch, repo.GetName(), err)
+	}
 }
 
 func mustCreateTestRepositoryBranchProtection(t *testing.T, repo *github.Repository, branch string) *github.Protection {
