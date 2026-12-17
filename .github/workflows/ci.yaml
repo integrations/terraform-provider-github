@@ -88,7 +88,7 @@ jobs:
           terraform_wrapper: false
       - run: make checkdocs
       - run: make validatedocs
-      - uses: rvben/rumdl@ba563d6780c6119bd526c869a730b492c1ad54e5 # v0.3.5
+      - uses: rvben/rumdl@237760b9734bb27a55594226f9a5aa91eeb33d90 # v0.4.2
         with:
           path: ./docs
           report-type: annotations
