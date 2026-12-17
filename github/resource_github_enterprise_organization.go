@@ -434,7 +434,6 @@ func addUsers(ctx context.Context, data *schema.ResourceData, v4 *githubv4.Clien
 			} `graphql:"addEnterpriseOrganizationMember(input: $input)"`
 		}
 
-		adminRole := githubv4.OrganizationMemberRoleAdmin
 		userIds, err := getUserIds(v4, toAdd)
 		if err != nil {
 			return err
@@ -444,7 +443,7 @@ func addUsers(ctx context.Context, data *schema.ResourceData, v4 *githubv4.Clien
 			EnterpriseID:   data.Get("enterprise_id"),
 			OrganizationID: data.Id(),
 			UserIDs:        userIds,
-			Role:           &adminRole,
+			Role:           new(githubv4.OrganizationMemberRoleAdmin),
 		}
 
 		err = v4.Mutate(ctx, &mutate, input, nil)
