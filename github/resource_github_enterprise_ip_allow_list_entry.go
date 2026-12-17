@@ -91,8 +91,7 @@ func resourceGithubEnterpriseIpAllowListEntryCreate(ctx context.Context, d *sche
 	}
 
 	if name != "" {
-		v := githubv4.String(name)
-		input.Name = &v
+		input.Name = new(githubv4.String(name))
 	}
 
 	err = client.Mutate(ctx, &mutation, input, nil)
@@ -192,8 +191,7 @@ func resourceGithubEnterpriseIpAllowListEntryUpdate(ctx context.Context, d *sche
 	}
 
 	if name != "" {
-		v := githubv4.String(name)
-		input.Name = &v
+		input.Name = new(githubv4.String(name))
 	}
 
 	err := client.Mutate(ctx, &mutation, input, nil)

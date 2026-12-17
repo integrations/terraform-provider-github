@@ -151,11 +151,10 @@ func resourceGithubTeamSettingsCreate(ctx context.Context, d *schema.ResourceDat
 		})
 		settings := reviewRequestDelegation[0].(map[string]any)
 
-		teamReviewAlgorithm := githubv4.TeamReviewAssignmentAlgorithm(settings["algorithm"].(string))
 		updateTeamReviewAssignmentInput := githubv4.UpdateTeamReviewAssignmentInput{
 			ID:              d.Id(),
 			Enabled:         githubv4.Boolean(true),
-			Algorithm:       &teamReviewAlgorithm,
+			Algorithm:       new(githubv4.TeamReviewAssignmentAlgorithm(settings["algorithm"].(string))),
 			TeamMemberCount: new(githubv4.Int(settings["member_count"].(int))),
 			NotifyTeam:      new(githubv4.Boolean(notify)),
 		}
@@ -254,11 +253,10 @@ func resourceGithubTeamSettingsUpdate(ctx context.Context, d *schema.ResourceDat
 		} else {
 			settings := reviewRequestDelegation[0].(map[string]any)
 
-			teamReviewAlgorithm := githubv4.TeamReviewAssignmentAlgorithm(settings["algorithm"].(string))
 			updateTeamReviewAssignmentInput := githubv4.UpdateTeamReviewAssignmentInput{
 				ID:              d.Id(),
 				Enabled:         githubv4.Boolean(true),
-				Algorithm:       &teamReviewAlgorithm,
+				Algorithm:       new(githubv4.TeamReviewAssignmentAlgorithm(settings["algorithm"].(string))),
 				TeamMemberCount: new(githubv4.Int(settings["member_count"].(int))),
 				NotifyTeam:      new(githubv4.Boolean(notify)),
 			}
@@ -339,11 +337,10 @@ func resolveNotify(ctx context.Context, d *schema.ResourceData) bool {
 }
 
 func defaultTeamReviewAssignmentSettings(id string) githubv4.UpdateTeamReviewAssignmentInput {
-	roundRobinAlgo := githubv4.TeamReviewAssignmentAlgorithmRoundRobin
 	return githubv4.UpdateTeamReviewAssignmentInput{
 		ID:              id,
 		Enabled:         githubv4.Boolean(false),
-		Algorithm:       &roundRobinAlgo,
+		Algorithm:       new(githubv4.TeamReviewAssignmentAlgorithmRoundRobin),
 		TeamMemberCount: new(githubv4.Int(1)),
 		NotifyTeam:      new(githubv4.Boolean(true)),
 	}
