@@ -5,10 +5,12 @@ import (
 	"regexp"
 	"testing"
 
+	"github.com/google/go-github/v92/github"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/plancheck"
 	"github.com/hashicorp/terraform-plugin-testing/statecheck"
 	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
@@ -19,43 +21,31 @@ func TestAccGithubOrganizationRuleset(t *testing.T) {
 	t.Run("create_branch_ruleset", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		repoName := fmt.Sprintf("%srepo-org-ruleset-%s", testResourcePrefix, randomID)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-branch-ruleset-%s", testResourcePrefix, randomID)
 
 		workflowFilePath := ".github/workflows/echo.yaml"
-
-		config := fmt.Sprintf(`
-locals {
-		workflow_content = <<EOT
-name: Echo Workflow
+		workflowContent := `name: Echo Workflow
 
 on: [pull_request]
 
 jobs:
-	echo:
-		runs-on: ubuntu-latest
-		steps:
-			- run: echo "Hello, world!"
-EOT
-}
-resource "github_repository" "test" {
-	name = "%s"
-	visibility = "private"
-	auto_init = true
-}
-resource "github_repository_file" "workflow_file" {
-	repository          = github_repository.test.name
-	branch              = github_repository.test.default_branch
-	file                = "%[3]s"
-	content             = replace(local.workflow_content, "\t", " ") # NOTE: 'content' must be indented with spaces, not tabs
-	commit_message      = "Managed by Terraform"
-	commit_author       = "Terraform User"
-	commit_email        = "terraform@example.com"
-}
+  echo:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "Hello, world!"
+`
 
+		repo := mustCreateTestRepository(t, func(r *github.Repository) {
+			r.Visibility = new("private")
+		})
+		mustCreateTestRepositoryFile(t, repo, workflowFilePath, workflowContent)
+
+		config := fmt.Sprintf(`
 resource "github_actions_repository_access_level" "test" {
-	repository = github_repository.test.name
+	repository   = "%[1]s"
 	access_level = "organization"
 }
 
@@ -128,9 +118,9 @@ resource "github_organization_ruleset" "test" {
 		required_workflows {
 			do_not_enforce_on_create = true
 			required_workflow {
-				path          = github_repository_file.workflow_file.file
-				repository_id = github_repository.test.repo_id
-				ref           = github_repository.test.default_branch
+				path          = "%[3]s"
+				repository_id = %[4]d
+				ref           = "%[5]s"
 			}
 		}
 
@@ -152,35 +142,34 @@ resource "github_organization_ruleset" "test" {
 		non_fast_forward = true
 	}
 }
-`, repoName, rulesetName, workflowFilePath)
+`, repo.GetName(), rulesetName, workflowFilePath, repo.GetID(), repo.GetDefaultBranch())
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "name", rulesetName),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "target", "branch"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "enforcement", "active"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.#", "3"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.0.actor_type", "DeployKey"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.0.bypass_mode", "always"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.1.actor_id", "5"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.1.actor_type", "RepositoryRole"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.1.bypass_mode", "always"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.2.actor_type", "OrganizationAdmin"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.2.bypass_mode", "always"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.allowed_merge_methods.#", "3"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.required_workflows.0.do_not_enforce_on_create", "true"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.required_workflows.0.required_workflow.0.path", workflowFilePath),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.required_code_scanning.0.required_code_scanning_tool.0.alerts_threshold", "errors"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.required_code_scanning.0.required_code_scanning_tool.0.security_alerts_threshold", "high_or_higher"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.required_code_scanning.0.required_code_scanning_tool.0.tool", "CodeQL"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.copilot_code_review.0.review_on_push", "true"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.copilot_code_review.0.review_draft_pull_requests", "false"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("name"), knownvalue.StringExact(rulesetName)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("target"), knownvalue.StringExact("branch")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("enforcement"), knownvalue.StringExact("active")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors"), knownvalue.ListSizeExact(3)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(0).AtMapKey("actor_type"), knownvalue.StringExact("DeployKey")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(0).AtMapKey("bypass_mode"), knownvalue.StringExact("always")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(1).AtMapKey("actor_id"), knownvalue.Int64Exact(5)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(1).AtMapKey("actor_type"), knownvalue.StringExact("RepositoryRole")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(1).AtMapKey("bypass_mode"), knownvalue.StringExact("always")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(2).AtMapKey("actor_type"), knownvalue.StringExact("OrganizationAdmin")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(2).AtMapKey("bypass_mode"), knownvalue.StringExact("always")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("allowed_merge_methods"), knownvalue.ListSizeExact(3)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("required_workflows").AtSliceIndex(0).AtMapKey("do_not_enforce_on_create"), knownvalue.Bool(true)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("required_workflows").AtSliceIndex(0).AtMapKey("required_workflow").AtSliceIndex(0).AtMapKey("path"), knownvalue.StringExact(workflowFilePath)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("required_code_scanning").AtSliceIndex(0).AtMapKey("required_code_scanning_tool").AtSliceIndex(0).AtMapKey("alerts_threshold"), knownvalue.StringExact("errors")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("required_code_scanning").AtSliceIndex(0).AtMapKey("required_code_scanning_tool").AtSliceIndex(0).AtMapKey("security_alerts_threshold"), knownvalue.StringExact("high_or_higher")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("required_code_scanning").AtSliceIndex(0).AtMapKey("required_code_scanning_tool").AtSliceIndex(0).AtMapKey("tool"), knownvalue.StringExact("CodeQL")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("copilot_code_review").AtSliceIndex(0).AtMapKey("review_on_push"), knownvalue.Bool(true)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("copilot_code_review").AtSliceIndex(0).AtMapKey("review_draft_pull_requests"), knownvalue.Bool(false)),
+					},
 				},
 			},
 		})
@@ -189,18 +178,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("create_ruleset_with_repository_property", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-ruleset-%s", testResourcePrefix, randomID)
-		propName := fmt.Sprintf("%s_team_%s", testResourcePrefix, randomID)
+		prop := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"blue", "red", "backend", "platform"})
+		propName := prop.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "team" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["blue", "red", "backend", "platform"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -209,7 +194,7 @@ resource "github_organization_ruleset" "test" {
 	conditions {
 		repository_property {
 			include = [{
-				name            = github_organization_custom_properties.team.property_name
+				name            = "%[2]s"
 				source          = "custom"
 				property_values = ["blue"]
 			}]
@@ -232,7 +217,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
@@ -253,18 +237,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("create_ruleset_with_repository_property_exclude", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-exclude-ruleset-%s", testResourcePrefix, randomID)
-		propName := fmt.Sprintf("%s_team_%s", testResourcePrefix, randomID)
+		prop := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"blue", "red", "backend", "platform"})
+		propName := prop.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "team" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["blue", "red", "backend", "platform"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -274,7 +254,7 @@ resource "github_organization_ruleset" "test" {
 		repository_property {
 			include = []
 			exclude = [{
-				name            = github_organization_custom_properties.team.property_name
+				name            = "%[2]s"
 				source          = "custom"
 				property_values = ["red"]
 			}]
@@ -293,7 +273,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
@@ -312,26 +291,16 @@ resource "github_organization_ruleset" "test" {
 	t.Run("create_ruleset_with_multiple_repository_properties", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-multiple-%s", testResourcePrefix, randomID)
-		propEnvironmentName := fmt.Sprintf("%s_environment_%s", testResourcePrefix, randomID)
-		propTierName := fmt.Sprintf("%s_tier_%s", testResourcePrefix, randomID)
+		propEnvironment := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"production", "staging"})
+		propTier := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"premium", "enterprise"})
+		propEnvironmentName := propEnvironment.GetPropertyName()
+		propTierName := propTier.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "environment" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["production", "staging"]
-}
-
-resource "github_organization_custom_properties" "tier" {
-	property_name  = "%[3]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["premium", "enterprise"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -341,12 +310,12 @@ resource "github_organization_ruleset" "test" {
 		repository_property {
 			include = [
 				{
-					name            = github_organization_custom_properties.environment.property_name
+					name            = "%[2]s"
 					source          = "custom"
 					property_values = ["production"]
 				},
 				{
-					name            = github_organization_custom_properties.tier.property_name
+					name            = "%[3]s"
 					source          = "custom"
 					property_values = ["premium", "enterprise"]
 				}
@@ -367,7 +336,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propEnvironmentName, propTierName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
@@ -390,18 +358,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("update_repository_property", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-update-%s", testResourcePrefix, randomID)
-		propName := fmt.Sprintf("%s_team_%s", testResourcePrefix, randomID)
+		prop := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"blue", "red", "backend", "platform"})
+		propName := prop.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "team" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["blue", "red", "backend", "platform"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -410,7 +374,7 @@ resource "github_organization_ruleset" "test" {
 	conditions {
 		repository_property {
 			include = [{
-				name            = github_organization_custom_properties.team.property_name
+				name            = "%[2]s"
 				source          = "custom"
 				property_values = ["blue"]
 			}]
@@ -430,13 +394,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propName)
 
 		configUpdated := fmt.Sprintf(`
-resource "github_organization_custom_properties" "team" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["blue", "red", "backend", "platform"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -445,7 +402,7 @@ resource "github_organization_ruleset" "test" {
 	conditions {
 		repository_property {
 			include = [{
-				name            = github_organization_custom_properties.team.property_name
+				name            = "%[2]s"
 				source          = "custom"
 				property_values = ["backend", "platform"]
 			}]
@@ -466,7 +423,6 @@ resource "github_organization_ruleset" "test" {
 `, rulesetName, propName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
@@ -545,22 +501,22 @@ resource "github_organization_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "name", rulesetName),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "target", "push"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "enforcement", "active"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.#", "3"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.0.actor_type", "DeployKey"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.0.bypass_mode", "always"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.1.actor_id", "5"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.1.actor_type", "RepositoryRole"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.1.bypass_mode", "always"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.2.actor_type", "OrganizationAdmin"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.2.bypass_mode", "always"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.file_path_restriction.0.restricted_file_paths.0", "test.txt"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.max_file_size.0.max_file_size", "99"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.file_extension_restriction.0.restricted_file_extensions.0", "*.zip"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("name"), knownvalue.StringExact(rulesetName)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("target"), knownvalue.StringExact("push")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("enforcement"), knownvalue.StringExact("active")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors"), knownvalue.ListSizeExact(3)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(0).AtMapKey("actor_type"), knownvalue.StringExact("DeployKey")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(0).AtMapKey("bypass_mode"), knownvalue.StringExact("always")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(1).AtMapKey("actor_id"), knownvalue.Int64Exact(5)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(1).AtMapKey("actor_type"), knownvalue.StringExact("RepositoryRole")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(1).AtMapKey("bypass_mode"), knownvalue.StringExact("always")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(2).AtMapKey("actor_type"), knownvalue.StringExact("OrganizationAdmin")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(2).AtMapKey("bypass_mode"), knownvalue.StringExact("always")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("file_path_restriction").AtSliceIndex(0).AtMapKey("restricted_file_paths").AtSliceIndex(0), knownvalue.StringExact("test.txt")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("max_file_size").AtSliceIndex(0).AtMapKey("max_file_size"), knownvalue.Int64Exact(99)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("file_extension_restriction").AtSliceIndex(0).AtMapKey("restricted_file_extensions").AtSliceIndex(0), knownvalue.StringExact("*.zip")),
+					},
 				},
 			},
 		})
@@ -603,15 +559,20 @@ resource "github_organization_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, name),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "name", name),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("name"), knownvalue.StringExact(name)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, nameUpdated),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "name", nameUpdated),
-					),
+					ConfigPlanChecks: resource.ConfigPlanChecks{
+						PreApply: []plancheck.PlanCheck{
+							plancheck.ExpectResourceAction("github_organization_ruleset.test", plancheck.ResourceActionUpdate),
+						},
+					},
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("name"), knownvalue.StringExact(nameUpdated)),
+					},
 				},
 			},
 		})
@@ -693,15 +654,20 @@ resource "github_organization_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.#", "3"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors"), knownvalue.ListSizeExact(3)),
+					},
 				},
 				{
 					Config: configUpdated,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.#", "0"),
-					),
+					ConfigPlanChecks: resource.ConfigPlanChecks{
+						PreApply: []plancheck.PlanCheck{
+							plancheck.ExpectResourceAction("github_organization_ruleset.test", plancheck.ResourceActionUpdate),
+						},
+					},
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors"), knownvalue.ListSizeExact(0)),
+					},
 				},
 			},
 		})
@@ -751,15 +717,20 @@ resource "github_organization_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: fmt.Sprintf(config, randomID, bypassMode),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.0.bypass_mode", bypassMode),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(0).AtMapKey("bypass_mode"), knownvalue.StringExact(bypassMode)),
+					},
 				},
 				{
 					Config: fmt.Sprintf(config, randomID, bypassModeUpdated),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "bypass_actors.0.bypass_mode", bypassModeUpdated),
-					),
+					ConfigPlanChecks: resource.ConfigPlanChecks{
+						PreApply: []plancheck.PlanCheck{
+							plancheck.ExpectResourceAction("github_organization_ruleset.test", plancheck.ResourceActionUpdate),
+						},
+					},
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("bypass_actors").AtSliceIndex(0).AtMapKey("bypass_mode"), knownvalue.StringExact(bypassModeUpdated)),
+					},
 				},
 			},
 		})
@@ -802,9 +773,10 @@ resource "github_organization_ruleset" "test" {
 					Config: config,
 				},
 				{
-					ResourceName:      "github_organization_ruleset.test",
-					ImportState:       true,
-					ImportStateVerify: true,
+					ResourceName:            "github_organization_ruleset.test",
+					ImportState:             true,
+					ImportStateVerify:       true,
+					ImportStateVerifyIgnore: []string{"etag"},
 				},
 			},
 		})
@@ -1083,18 +1055,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("validates_repository_property_works_as_single_targeting_option", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-repo-prop-only-%s", testResourcePrefix, randomID)
-		propName := fmt.Sprintf("%s_environment_%s", testResourcePrefix, randomID)
+		prop := mustCreateTestOrganizationRepositoryCustomProperty(t, "single_select", []string{"production", "staging"})
+		propName := prop.GetPropertyName()
 
 		config := fmt.Sprintf(`
-resource "github_organization_custom_properties" "environment" {
-	property_name  = "%[2]s"
-	value_type     = "single_select"
-	required       = false
-	allowed_values = ["production", "staging"]
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%[1]s"
 	target      = "branch"
@@ -1120,13 +1088,10 @@ resource "github_organization_ruleset" "test" {
 		creation = true
 		update   = true
 	}
-
-	depends_on = [github_organization_custom_properties.environment]
 }
 `, rulesetName, propName)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
@@ -1181,12 +1146,12 @@ resource "github_organization_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr(resourceFullName, "name", rulesetName),
-						resource.TestCheckResourceAttr(resourceFullName, "target", "push"),
-						resource.TestCheckResourceAttr(resourceFullName, "enforcement", "active"),
-						resource.TestCheckResourceAttr(resourceFullName, "rules.0.max_file_size.0.max_file_size", "100"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("name"), knownvalue.StringExact(rulesetName)),
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("target"), knownvalue.StringExact("push")),
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("enforcement"), knownvalue.StringExact("active")),
+						statecheck.ExpectKnownValue(resourceFullName, tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("max_file_size").AtSliceIndex(0).AtMapKey("max_file_size"), knownvalue.Int64Exact(100)),
+					},
 				},
 			},
 		})
@@ -1285,15 +1250,13 @@ resource "github_organization_ruleset" "test" {
 	t.Run("updates_required_reviewers", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		teamName := fmt.Sprintf("%steam-req-rev-%s", testResourcePrefix, randomID)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-ruleset-req-rev-%s", testResourcePrefix, randomID)
+		team := mustCreateTestTeam(t)
 
 		config := `
-resource "github_team" "test" {
-	name = "%s"
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%s"
 	target      = "branch"
@@ -1318,7 +1281,7 @@ resource "github_organization_ruleset" "test" {
 
 			required_reviewers {
 				reviewer {
-					id   = github_team.test.id
+					id   = %d
 					type = "Team"
 				}
 				file_patterns     = ["*.go", "src/**/*.ts"]
@@ -1330,28 +1293,32 @@ resource "github_organization_ruleset" "test" {
 `
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
-					Config: fmt.Sprintf(config, teamName, rulesetName, 1),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "name", rulesetName),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "target", "branch"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "enforcement", "active"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.#", "1"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.minimum_approvals", "1"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.file_patterns.#", "2"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.file_patterns.0", "*.go"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.file_patterns.1", "src/**/*.ts"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.reviewer.0.type", "Team"),
-					),
+					Config: fmt.Sprintf(config, rulesetName, team.GetID(), 1),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("name"), knownvalue.StringExact(rulesetName)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("target"), knownvalue.StringExact("branch")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("enforcement"), knownvalue.StringExact("active")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers"), knownvalue.ListSizeExact(1)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("minimum_approvals"), knownvalue.Int64Exact(1)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("file_patterns"), knownvalue.ListSizeExact(2)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("file_patterns").AtSliceIndex(0), knownvalue.StringExact("*.go")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("file_patterns").AtSliceIndex(1), knownvalue.StringExact("src/**/*.ts")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("reviewer").AtSliceIndex(0).AtMapKey("type"), knownvalue.StringExact("Team")),
+					},
 				},
 				{
-					Config: fmt.Sprintf(config, teamName, rulesetName, 2),
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.minimum_approvals", "2"),
-					),
+					Config: fmt.Sprintf(config, rulesetName, team.GetID(), 2),
+					ConfigPlanChecks: resource.ConfigPlanChecks{
+						PreApply: []plancheck.PlanCheck{
+							plancheck.ExpectResourceAction("github_organization_ruleset.test", plancheck.ResourceActionUpdate),
+						},
+					},
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("minimum_approvals"), knownvalue.Int64Exact(2)),
+					},
 				},
 				{
 					ResourceName:      "github_organization_ruleset.test",
@@ -1365,20 +1332,14 @@ resource "github_organization_ruleset" "test" {
 	t.Run("creates_rule_with_multiple_required_reviewers", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		teamName1 := fmt.Sprintf("%steam-req-rev-1-%s", testResourcePrefix, randomID)
-		teamName2 := fmt.Sprintf("%steam-req-rev-2-%s", testResourcePrefix, randomID)
+		skipUnlessHasPaidOrgs(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-ruleset-multi-rev-%s", testResourcePrefix, randomID)
+		team1 := mustCreateTestTeam(t)
+		team2 := mustCreateTestTeam(t)
 
 		config := fmt.Sprintf(`
-resource "github_team" "test1" {
-	name = "%s"
-}
-
-resource "github_team" "test2" {
-	name = "%s"
-}
-
 resource "github_organization_ruleset" "test" {
 	name        = "%s"
 	target      = "branch"
@@ -1403,7 +1364,7 @@ resource "github_organization_ruleset" "test" {
 
 			required_reviewers {
 				reviewer {
-					id   = github_team.test1.id
+					id   = %d
 					type = "Team"
 				}
 				file_patterns     = ["*.go"]
@@ -1412,7 +1373,7 @@ resource "github_organization_ruleset" "test" {
 
 			required_reviewers {
 				reviewer {
-					id   = github_team.test2.id
+					id   = %d
 					type = "Team"
 				}
 				file_patterns     = ["*.md", "docs/**/*"]
@@ -1421,25 +1382,24 @@ resource "github_organization_ruleset" "test" {
 		}
 	}
 }
-`, teamName1, teamName2, rulesetName)
+`, rulesetName, team1.GetID(), team2.GetID())
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasPaidOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check: resource.ComposeTestCheckFunc(
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "name", rulesetName),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "target", "branch"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "enforcement", "active"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.#", "2"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.minimum_approvals", "1"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.file_patterns.#", "1"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.0.file_patterns.0", "*.go"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.1.minimum_approvals", "1"),
-						resource.TestCheckResourceAttr("github_organization_ruleset.test", "rules.0.pull_request.0.required_reviewers.1.file_patterns.#", "2"),
-					),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("name"), knownvalue.StringExact(rulesetName)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("target"), knownvalue.StringExact("branch")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("enforcement"), knownvalue.StringExact("active")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers"), knownvalue.ListSizeExact(2)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("minimum_approvals"), knownvalue.Int64Exact(1)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("file_patterns"), knownvalue.ListSizeExact(1)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(0).AtMapKey("file_patterns").AtSliceIndex(0), knownvalue.StringExact("*.go")),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(1).AtMapKey("minimum_approvals"), knownvalue.Int64Exact(1)),
+						statecheck.ExpectKnownValue("github_organization_ruleset.test", tfjsonpath.New("rules").AtSliceIndex(0).AtMapKey("pull_request").AtSliceIndex(0).AtMapKey("required_reviewers").AtSliceIndex(1).AtMapKey("file_patterns"), knownvalue.ListSizeExact(2)),
+					},
 				},
 			},
 		})
@@ -1448,12 +1408,15 @@ resource "github_organization_ruleset" "test" {
 	t.Run("create_branch_ruleset_with_enterprise_owner_bypass", func(t *testing.T) {
 		t.Parallel()
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		skipUnlessEnterprise(t)
+
+		randomID := acctest.RandString(testRandomIDLength)
 		rulesetName := fmt.Sprintf("%s-branch-ruleset-%s", testResourcePrefix, randomID)
+		repo := mustCreateTestRepository(t)
 
 		config := fmt.Sprintf(`
 resource "github_organization_ruleset" "test" {
-	name        = "%s"
+	name        = "%[1]s"
 	target      = "branch"
 	enforcement = "active"
 
@@ -1463,8 +1426,10 @@ resource "github_organization_ruleset" "test" {
 			exclude = []
 		}
 
+		// Scoped to a single repository: an org-wide branch_name_pattern would
+		// block pushes to repositories that other parallel tests create.
 		repository_name {
-			include = ["~ALL"]
+			include = ["%[2]s"]
 			exclude = []
 		}
 	}
@@ -1483,10 +1448,9 @@ resource "github_organization_ruleset" "test" {
 		}
 	}
 }
-`, rulesetName)
+`, rulesetName, repo.GetName())
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessEnterprise(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
