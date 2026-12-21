@@ -515,6 +515,10 @@ func Test_retryTransport(t *testing.T) {
 				if !errors.Is(err, context.Canceled) {
 					t.Fatalf("got %v, want %v", err, context.Canceled)
 				}
+
+				if errors.Is(err, errRetryServerError) {
+					t.Fatalf("got internal sentinel error in %v", err)
+				}
 			})
 		})
 
@@ -1008,9 +1012,9 @@ func Test_retryAfterBackoff(t *testing.T) {
 			t.Parallel()
 
 			inner := &testBackoff{next: time.Second, stop: true}
-			bo := retryAfterBackoff{inner: inner}
+			bo := retryAfterBackoff{inner: inner.Next}
 
-			got, stop := bo.Next()
+			got, stop := bo.Next(0)
 			if !stop {
 				t.Fatal("stop: got false, want true")
 			}
@@ -1025,9 +1029,9 @@ func Test_retryAfterBackoff(t *testing.T) {
 
 			override := 2 * time.Second
 			inner := &testBackoff{next: time.Second, stop: false}
-			bo := retryAfterBackoff{inner: inner, override: override}
+			bo := retryAfterBackoff{inner: inner.Next, override: override}
 
-			got, stop := bo.Next()
+			got, stop := bo.Next(0)
 			if stop {
 				t.Fatal("stop: got true, want false")
 			}
@@ -1042,9 +1046,9 @@ func Test_retryAfterBackoff(t *testing.T) {
 
 			override := time.Second
 			inner := &testBackoff{next: 2 * time.Second, stop: false}
-			bo := retryAfterBackoff{inner: inner, override: override}
+			bo := retryAfterBackoff{inner: inner.Next, override: override}
 
-			got, stop := bo.Next()
+			got, stop := bo.Next(0)
 			if stop {
 				t.Fatal("stop: got true, want false")
 			}
@@ -1059,9 +1063,9 @@ func Test_retryAfterBackoff(t *testing.T) {
 
 			override := 2 * time.Second
 			inner := &testBackoff{next: time.Second, stop: false}
-			bo := retryAfterBackoff{inner: inner, override: override}
+			bo := retryAfterBackoff{inner: inner.Next, override: override}
 
-			got, stop := bo.Next()
+			got, stop := bo.Next(0)
 			if stop {
 				t.Fatal("stop: got true, want false")
 			}
@@ -1070,7 +1074,7 @@ func Test_retryAfterBackoff(t *testing.T) {
 				t.Fatalf("wait: got %v, want %v", got, override)
 			}
 
-			got, stop = bo.Next()
+			got, stop = bo.Next(1)
 			if stop {
 				t.Fatal("stop: got true, want false")
 			}
@@ -1092,9 +1096,9 @@ func Test_deadlineBackoff(t *testing.T) {
 			t.Parallel()
 
 			inner := &testBackoff{next: time.Second, stop: true}
-			bo := deadlineBackoff{inner: inner, deadline: time.Now().Add(time.Second)}
+			bo := deadlineBackoff{inner: inner.Next, deadline: time.Now().Add(time.Second)}
 
-			got, stop := bo.Next()
+			got, stop := bo.Next(0)
 			if !stop {
 				t.Fatal("stop: got false, want true")
 			}
@@ -1108,9 +1112,9 @@ func Test_deadlineBackoff(t *testing.T) {
 			t.Parallel()
 
 			inner := &testBackoff{next: time.Second, stop: false}
-			bo := deadlineBackoff{inner: inner, deadline: time.Now().Add(500 * time.Millisecond)}
+			bo := deadlineBackoff{inner: inner.Next, deadline: time.Now().Add(500 * time.Millisecond)}
 
-			got, stop := bo.Next()
+			got, stop := bo.Next(0)
 			if !stop {
 				t.Fatal("stop: got false, want true")
 			}
@@ -1124,9 +1128,9 @@ func Test_deadlineBackoff(t *testing.T) {
 			t.Parallel()
 
 			inner := &testBackoff{next: time.Second, stop: false}
-			bo := deadlineBackoff{inner: inner, deadline: time.Now().Add(2 * time.Second)}
+			bo := deadlineBackoff{inner: inner.Next, deadline: time.Now().Add(2 * time.Second)}
 
-			got, stop := bo.Next()
+			got, stop := bo.Next(0)
 			if stop {
 				t.Fatal("stop: got true, want false")
 			}
