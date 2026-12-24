@@ -8,7 +8,7 @@ description: |-
 
 Configures the default branch for a GitHub repository.
 
-~> This resource is incompatible with the `default_branch` option of the [`github_repository`](repository) resource. Using both will result in plans always showing a diff.
+~> This resource is incompatible with the `default_branch` option of the [`github_repository`](./repository) resource. Using both will result in plans always showing a diff.
 
 ## Example Usage
 
@@ -58,12 +58,12 @@ resource "github_branch_default" "default" {
 
 ### Optional
 
-- `etag` (String) The ETag header for the repository API response.
 - `rename` (Boolean) If `true` rename the existing branch when the `branch` input is changed. Defaults to 'false'.
 - `wait_for_rename` (Boolean) If `true`, poll until GitHub propagates the renamed default branch before proceeding. Only has effect when `rename` is also `true`. Defaults to 'false'.
 
 ### Read-Only
 
+- `etag` (String) The ETag header for the repository API response.
 - `id` (String) The ID of this resource.
 - `repository_id` (Number) The ID of the GitHub repository.
 

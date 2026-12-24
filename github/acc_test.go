@@ -9,8 +9,9 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/google/go-github/v89/github"
+	"github.com/google/go-github/v92/github"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
@@ -243,18 +244,22 @@ func getTestMeta(conf *testAccConfig) (*Owner, error) {
 		BaseURL:      conf.baseURL,
 		IsGHES:       conf.isGHES,
 		Owner:        conf.owner,
+		MaxRetries:   3,
+		RetryDelay:   time.Second,
 	}
 
-	if config.LegacyClient || conf.appID == "" {
-		token, err := getTestToken(conf)
-		if err != nil {
-			return nil, fmt.Errorf("error getting test token: %w", err)
+	if conf.authMode != anonymous {
+		if config.LegacyClient || conf.appID == "" {
+			token, err := getTestToken(conf)
+			if err != nil {
+				return nil, fmt.Errorf("error getting test token: %w", err)
+			}
+			config.Token = token
+		} else {
+			config.AppID = &conf.appID
+			config.AppInstallationID = &conf.appInstallationID
+			config.AppPEM = []byte(conf.appPEM)
 		}
-		config.Token = token
-	} else {
-		config.AppID = &conf.appID
-		config.AppInstallationID = &conf.appInstallationID
-		config.AppPEM = []byte(conf.appPEM)
 	}
 
 	return configureProviderMeta(context.Background(), "test", config)
@@ -405,8 +410,8 @@ func skipUnlessHasOrgUser2(t *testing.T) {
 	}
 }
 
-// func skipUnlessHasOrgUser3(t *testing.T) {
-// 	if testAccConf.testOrgUser3 == "" {
-// 		t.Skip("Skipping as no test org user 3 is configured")
-// 	}
-// }
+func skipUnlessHasOrgUser3(t *testing.T) {
+	if testAccConf.testOrgUser3 == "" {
+		t.Skip("Skipping as no test org user 3 is configured")
+	}
+}
