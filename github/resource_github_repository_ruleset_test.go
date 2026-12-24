@@ -803,6 +803,7 @@ resource "github_repository_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config:      config,
+					PlanOnly:    true,
 					ExpectError: regexp.MustCompile(`(?s)Missing required argument.*The argument "(include|exclude)" is required`),
 				},
 			},
@@ -836,6 +837,7 @@ resource "github_repository_ruleset" "test" {
 			Steps: []resource.TestStep{
 				{
 					Config:      config,
+					PlanOnly:    true,
 					ExpectError: regexp.MustCompile(`(?s)Missing required argument.*The argument "(include|exclude)" is required`),
 				},
 			},
@@ -867,6 +869,13 @@ resource "github_repository_ruleset" "test" {
 					Config:             config,
 					PlanOnly:           true,
 					ExpectNonEmptyPlan: true,
+					ConfigPlanChecks: resource.ConfigPlanChecks{
+						PostApplyPreRefresh: []plancheck.PlanCheck{
+							plancheck.ExpectResourceAction("github_repository_ruleset.test", plancheck.ResourceActionCreate),
+							plancheck.ExpectKnownValue("github_repository_ruleset.test", tfjsonpath.New("target"), knownvalue.StringExact("push")),
+							plancheck.ExpectKnownValue("github_repository_ruleset.test", tfjsonpath.New("conditions"), knownvalue.ListSizeExact(0)),
+						},
+					},
 				},
 			},
 		})
