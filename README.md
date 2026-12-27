@@ -1,6 +1,24 @@
 # Terraform Provider GitHub
 
-|<img src="https://cloud.githubusercontent.com/assets/98681/24211275/c4ebd04e-0ee8-11e7-8606-061d656a42df.png" width="72" height="" alt="GitHub Logo"> | <img src="https://raw.githubusercontent.com/hashicorp/terraform-website/d841a1e5fca574416b5ca24306f85a0f4f41b36d/content/source/assets/images/logo-terraform-main.svg" width="300px" alt="Terraform Logo">|
+<!-- markdownlint-disable MD033 -->
+
+<a href="https://github.com" aria-label="GitHub">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme-assets/github-octocat-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/readme-assets/github-octocat-light.svg">
+    <img alt="GitHub logo" src=".github/readme-assets/github-octocat-light.svg" width="72">
+  </picture>
+</a>
+
+<a href="https://terraform.io" aria-label="Terraform">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset=".github/readme-assets/hashicorp-terraform-dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset=".github/readme-assets/hashicorp-terraform-light.svg">
+    <img alt="Terraform logo" src=".github/readme-assets/hashicorp-terraform-light.svg" width="300px">
+  </picture>
+</a>
+
+<!-- markdownlint-enable MD033 -->
 
 > [!NOTE]
 > **Temporary contribution model:** To keep maintenance sustainable, this repository is currently using an **issue-first model** and only accepting pull requests from collaborators with write access. Please [open an issue](https://github.com/integrations/terraform-provider-github/issues/new/choose) for bug reports or feature requests, and add 👍 reactions or details to existing issues to help us prioritize. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
