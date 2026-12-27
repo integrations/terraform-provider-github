@@ -10,7 +10,11 @@ import (
 )
 
 func TestAccGithubReleaseDataSource(t *testing.T) {
-	t.Run("queries latest release", func(t *testing.T) {
+	t.Parallel()
+
+	t.Run("queries_latest_release", func(t *testing.T) {
+		t.Parallel()
+
 		config := fmt.Sprintf(`
 			data "github_release" "test" {
 				repository = "%s"
@@ -34,7 +38,9 @@ func TestAccGithubReleaseDataSource(t *testing.T) {
 		})
 	})
 
-	t.Run("queries release by id or tag", func(t *testing.T) {
+	t.Run("queries_release_by_id_or_tag", func(t *testing.T) {
+		t.Parallel()
+
 		config := fmt.Sprintf(`
 			data "github_release" "by_id" {
 				repository = "%[1]s"
@@ -71,7 +77,9 @@ func TestAccGithubReleaseDataSource(t *testing.T) {
 		})
 	})
 
-	t.Run("errors when querying with non-existent id", func(t *testing.T) {
+	t.Run("errors_when_querying_with_non_existent_id", func(t *testing.T) {
+		t.Parallel()
+
 		config := fmt.Sprintf(`
 			data "github_release" "test" {
 				repository = "%s"
@@ -91,7 +99,9 @@ func TestAccGithubReleaseDataSource(t *testing.T) {
 		})
 	})
 
-	t.Run("errors when querying with non-existent tag", func(t *testing.T) {
+	t.Run("errors_when_querying_with_non_existent_tag", func(t *testing.T) {
+		t.Parallel()
+
 		config := fmt.Sprintf(`
 			data "github_release" "test" {
 				repository = "%s"
@@ -111,7 +121,9 @@ func TestAccGithubReleaseDataSource(t *testing.T) {
 		})
 	})
 
-	t.Run("errors when querying with non-existent repository", func(t *testing.T) {
+	t.Run("errors_when_querying_with_non_existent_repository", func(t *testing.T) {
+		t.Parallel()
+
 		config := `
 			data "github_release" "test" {
 				repository = "test"

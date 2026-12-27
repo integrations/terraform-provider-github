@@ -11,7 +11,19 @@ import (
 )
 
 func TestAccGithubIssue(t *testing.T) {
+	t.Parallel()
+
 	t.Run("creates an issue without error", func(t *testing.T) {
+		t.Parallel()
+
+		var username string
+		if testAccConf.authMode == individual {
+			username = testAccConf.owner
+		} else {
+			skipUnlessHasOrgUser1(t)
+			username = testAccConf.testOrgUser1
+		}
+
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		repoName := fmt.Sprintf("%srepo-issue-%s", testResourcePrefix, randomID)
 		title := "issue_title"
@@ -46,7 +58,7 @@ func TestAccGithubIssue(t *testing.T) {
 			  milestone_number = github_repository_milestone.test.number
 			}
 		`
-		config := fmt.Sprintf(issueHCL, repoName, title, body, labels, testAccConf.username)
+		config := fmt.Sprintf(issueHCL, repoName, title, body, labels, username)
 
 		checks := map[string]resource.TestCheckFunc{
 			"before": resource.ComposeTestCheckFunc(
@@ -102,7 +114,7 @@ func TestAccGithubIssue(t *testing.T) {
 					Check:  checks["before"],
 				},
 				{
-					Config: fmt.Sprintf(issueHCL, repoName, updatedTitle, updatedBody, updatedLabels, testAccConf.owner),
+					Config: fmt.Sprintf(issueHCL, repoName, updatedTitle, updatedBody, updatedLabels, username),
 					Check:  checks["after"],
 				},
 			},
@@ -110,37 +122,31 @@ func TestAccGithubIssue(t *testing.T) {
 	})
 
 	t.Run("imports a issue without error", func(t *testing.T) {
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		repoName := fmt.Sprintf("%srepo-issue-%s", testResourcePrefix, randomID)
+		t.Parallel()
+
+		skipUnauthenticated(t)
+
+		repo := mustCreateTestRepository(t)
+		title := fmt.Sprintf("%s%s", testResourcePrefix, acctest.RandString(testRandomIDLength))
+
 		config := fmt.Sprintf(`
-					resource "github_repository" "test" {
-					  name       = "%s"
-					  has_issues = true
-					}
-
-					resource "github_issue" "test" {
-					  repository       = github_repository.test.name
-					  title            = github_repository.test.name
-					}
-		    `, repoName)
-
-		check := resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttrSet("github_issue.test", "title"),
-			resource.TestCheckResourceAttr("github_issue.test", "title", repoName),
-		)
+resource "github_issue" "test" {
+  repository = "%s"
+  title      = "%s"
+}
+`, repo.GetName(), title)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnauthenticated(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  check,
 				},
 				{
-					ResourceName:      "github_issue.test",
-					ImportState:       true,
-					ImportStateVerify: true,
+					ResourceName:            "github_issue.test",
+					ImportState:             true,
+					ImportStateVerify:       true,
+					ImportStateVerifyIgnore: []string{"etag"},
 				},
 			},
 		})

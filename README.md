@@ -1,5 +1,4 @@
 # Terraform Provider GitHub
-=========================
 
 <!-- markdownlint-disable MD033 -->
 
@@ -21,17 +20,26 @@
 
 <!-- markdownlint-enable MD033 -->
 
-# Terraform Provider GitHub
+> [!NOTE]
+> **Temporary contribution model:** To keep maintenance sustainable, this repository is currently using an **issue-first model** and only accepting pull requests from collaborators with write access. Please [open an issue](https://github.com/integrations/terraform-provider-github/issues/new/choose) for bug reports or feature requests, and add 👍 reactions or details to existing issues to help us prioritize. See [CONTRIBUTING.md](CONTRIBUTING.md) for details.
 
-Manage GitHub resources such as repositories, teams, and files using Terraform.
+This provider manages GitHub resources — repositories, teams, branch protections, actions secrets/variables, organization settings, rulesets, deploy keys, webhooks, and more — using Terraform. It supports both GitHub.com and GitHub Enterprise Server via the REST and GraphQL APIs.
 
-- Provider documentation:  
-  https://registry.terraform.io/providers/integrations/github/latest/docs
+See the [GitHub Provider page on the Terraform Registry](https://registry.terraform.io/providers/integrations/github/) for installation and documentation.
 
-- Terraform documentation:  
-  https://developer.hashicorp.com/terraform
+## Quick Start
 
-This project is used to manipulate GitHub resources (repositories, teams, files, etc.) using Terraform. Its Terraform Registry page can be found [here](https://registry.terraform.io/providers/integrations/github/).
+```hcl
+provider "github" {
+  owner = "my-org"
+}
+
+resource "github_repository" "example" {
+  name        = "example-repo"
+  description = "Managed by Terraform"
+  visibility  = "private"
+}
+```
 
 ## Requirements
 
@@ -40,11 +48,11 @@ This project is used to manipulate GitHub resources (repositories, teams, files,
 
 ## Usage
 
-Detailed documentation for the GitHub provider can be found [here](https://registry.terraform.io/providers/integrations/github).
+Detailed documentation for the GitHub provider can be found in the [Terraform Registry](https://registry.terraform.io/providers/integrations/github).
 
 ## Contributing
 
-Detailed documentation for contributing to the GitHub provider can be found [here](CONTRIBUTING.md).
+For instructions on how to contribute to the GitHub Terraform provider, see the [Contributing Guide](CONTRIBUTING.md).
 
 ## Roadmap
 

@@ -9,7 +9,11 @@ import (
 )
 
 func TestAccGithubWorkflowRepositoryPermissions(t *testing.T) {
+	t.Parallel()
+
 	t.Run("test setting of basic workflow repository permissions", func(t *testing.T) {
+		t.Parallel()
+
 		defaultWorkflowPermissions := "read"
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		repoName := fmt.Sprintf("%srepo-workflow-perms-%s", testResourcePrefix, randomID)
@@ -46,6 +50,10 @@ func TestAccGithubWorkflowRepositoryPermissions(t *testing.T) {
 	})
 
 	t.Run("imports entire set of github workflow repository permissions without error", func(t *testing.T) {
+		t.Parallel()
+		skipUnauthenticated(t)
+		t.Skip("Skipping: the test organization forbids GitHub Actions from approving pull request reviews (409 on workflow permissions), revisit once this can be configured")
+
 		defaultWorkflowPermissions := "read"
 		canApprovePullRequestReviews := "true"
 
@@ -76,7 +84,6 @@ func TestAccGithubWorkflowRepositoryPermissions(t *testing.T) {
 		)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnauthenticated(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{

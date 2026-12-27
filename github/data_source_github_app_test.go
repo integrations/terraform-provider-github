@@ -4,28 +4,31 @@ import (
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccGithubAppDataSource(t *testing.T) {
-	t.Run("queries a global app", func(t *testing.T) {
-		config := `
-			data "github_app" "test" {
-				slug = "github-actions"
-			}
-		`
+	t.Parallel()
 
-		check := resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttrSet(
-				"data.github_app.test", "name",
-			),
-		)
+	t.Run("global", func(t *testing.T) {
+		t.Parallel()
+
+		config := `
+data "github_app" "test" {
+  slug = "github-actions"
+}
+`
 
 		resource.Test(t, resource.TestCase{
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
 					Config: config,
-					Check:  check,
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("data.github_app.test", tfjsonpath.New("name"), knownvalue.StringExact("GitHub Actions")),
+					},
 				},
 			},
 		})

@@ -1,99 +1,82 @@
 package github
 
 import (
+	"context"
 	"fmt"
+	"regexp"
 	"testing"
+	"time"
 
-	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
+	"github.com/google/go-github/v92/github"
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
+	"github.com/hashicorp/terraform-plugin-testing/knownvalue"
+	"github.com/hashicorp/terraform-plugin-testing/statecheck"
+	"github.com/hashicorp/terraform-plugin-testing/tfjsonpath"
 )
 
 func TestAccGithubActionsOrganizationPermissions(t *testing.T) {
-	t.Run("test setting of basic actions organization permissions", func(t *testing.T) {
-		allowedActions := "local_only"
-		enabledRepositories := "all"
+	// IMPORTANT: Do not run these tests in parallel as they modify the organization state.
+	skipUnlessHasOrgs(t)
 
-		config := fmt.Sprintf(`
-			resource "github_actions_organization_permissions" "test" {
-				allowed_actions = "%s"
-				enabled_repositories = "%s"
-			}
-		`, allowedActions, enabledRepositories)
+	t.Run("full_lifecycle", func(t *testing.T) {
+		repo := mustCreateTestRepository(t)
 
-		check := resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions", allowedActions,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "enabled_repositories", enabledRepositories,
-			),
-		)
+		configNone := `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "none"
+}
+`
+
+		configMinimal := `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "%s"
+
+  allowed_actions = "%s"
+}
+`
+
+		configFull := `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "selected"
+
+  enabled_repositories_config {
+    repository_ids = [%v]
+  }
+
+  allowed_actions = "selected"
+
+  allowed_actions_config {
+    github_owned_allowed = true
+    patterns_allowed     = ["actions/cache@*", "actions/checkout@*"]
+    verified_allowed     = true
+  }
+
+  sha_pinning_required = true
+}
+`
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
-					Config: config,
-					Check:  check,
+					Config: fmt.Sprintf(configMinimal, "all", "all"),
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_actions_organization_permissions.test", tfjsonpath.New("allowed_actions_config"), knownvalue.ListSizeExact(0)),
+						statecheck.ExpectKnownValue("github_actions_organization_permissions.test", tfjsonpath.New("enabled_repositories_config"), knownvalue.ListSizeExact(0)),
+						statecheck.ExpectKnownValue("github_actions_organization_permissions.test", tfjsonpath.New("sha_pinning_required"), knownvalue.NotNull()),
+					},
 				},
-			},
-		})
-	})
-
-	t.Run("imports entire set of github action organization permissions without error", func(t *testing.T) {
-		allowedActions := "selected"
-		enabledRepositories := "selected"
-		githubOwnedAllowed := true
-		verifiedAllowed := true
-		shaPinningRequired := true
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		repoName := fmt.Sprintf("%srepo-act-org-perm-%s", testResourcePrefix, randomID)
-
-		config := fmt.Sprintf(`
-			resource "github_repository" "test" {
-				name        = "%[1]s"
-				description = "Terraform acceptance tests %[1]s"
-				topics			= ["terraform", "testing"]
-			}
-
-			resource "github_actions_organization_permissions" "test" {
-				allowed_actions = "%s"
-				enabled_repositories = "%s"
-				allowed_actions_config {
-					github_owned_allowed = %t
-					patterns_allowed     = ["actions/cache@*", "actions/checkout@*"]
-					verified_allowed     = %t
-				}
-				sha_pinning_required = %t
-				enabled_repositories_config {
-					repository_ids       = [github_repository.test.repo_id]
-				}
-			}
-		`, repoName, allowedActions, enabledRepositories, githubOwnedAllowed, verifiedAllowed, shaPinningRequired)
-
-		check := resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions", allowedActions,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "enabled_repositories", enabledRepositories,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions_config.#", "1",
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "enabled_repositories_config.#", "1",
-			),
-		)
-
-		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasOrgs(t) },
-			ProviderFactories: providerFactories,
-			Steps: []resource.TestStep{
 				{
-					Config: config,
-					Check:  check,
+					Config: configNone,
+				},
+				{
+					Config: fmt.Sprintf(configMinimal, "all", "local_only"),
+				},
+				{
+					Config: fmt.Sprintf(configFull, ""),
+				},
+				{
+					Config: fmt.Sprintf(configFull, repo.GetID()),
 				},
 				{
 					ResourceName:      "github_actions_organization_permissions.test",
@@ -104,136 +87,236 @@ func TestAccGithubActionsOrganizationPermissions(t *testing.T) {
 		})
 	})
 
-	t.Run("test setting of organization allowed actions", func(t *testing.T) {
-		allowedActions := "selected"
-		enabledRepositories := "all"
-		githubOwnedAllowed := true
-		verifiedAllowed := true
-
-		config := fmt.Sprintf(`
-
-			resource "github_actions_organization_permissions" "test" {
-				allowed_actions = "%s"
-				enabled_repositories = "%s"
-				allowed_actions_config {
-					github_owned_allowed = %t
-					patterns_allowed     = ["actions/cache@*", "actions/checkout@*"]
-					verified_allowed     = %t
-				}
-			}
-		`, allowedActions, enabledRepositories, githubOwnedAllowed, verifiedAllowed)
-
-		check := resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions", allowedActions,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "enabled_repositories", enabledRepositories,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions_config.#", "1",
-			),
-		)
+	t.Run("selected_repos_unmanaged", func(t *testing.T) {
+		repo := mustCreateTestRepository(t)
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
-					Config: config,
-					Check:  check,
+					Config: fmt.Sprintf(`
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "selected"
+
+  enabled_repositories_config {
+    repository_ids = [%v]
+  }
+}`, repo.GetID()),
+				},
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "selected"
+}`,
+					ConfigStateChecks: []statecheck.StateCheck{
+						ExpectFunc(func(ctx context.Context, _ statecheck.CheckStateRequest) error {
+							// Need to wait for GitHub to catch up
+							time.Sleep(5 * time.Second)
+
+							found := false
+							for _, err := range testAccConf.meta.v3client.Actions.ListEnabledReposInOrgIter(ctx, testAccConf.meta.name, &github.ListOptions{PerPage: testAccConf.meta.maxPerPage}) {
+								if err != nil {
+									return err
+								}
+
+								found = true
+								break
+							}
+
+							if !found {
+								return fmt.Errorf("seleced repositories no longer set")
+							}
+
+							return nil
+						}),
+					},
+				},
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "selected"
+
+  enabled_repositories_config {
+    repository_ids = []
+  }
+}`,
+					ConfigStateChecks: []statecheck.StateCheck{
+						ExpectFunc(func(ctx context.Context, _ statecheck.CheckStateRequest) error {
+							// Need to wait for GitHub to catch up
+							time.Sleep(5 * time.Second)
+
+							found := false
+							for _, err := range testAccConf.meta.v3client.Actions.ListEnabledReposInOrgIter(ctx, testAccConf.meta.name, &github.ListOptions{PerPage: testAccConf.meta.maxPerPage}) {
+								if err != nil {
+									return err
+								}
+
+								found = true
+								break
+							}
+
+							if found {
+								return fmt.Errorf("seleced repositories should be empty")
+							}
+
+							return nil
+						}),
+					},
 				},
 			},
 		})
 	})
 
-	t.Run("test not setting of organization allowed actions without error", func(t *testing.T) {
-		allowedActions := "selected"
-		enabledRepositories := "all"
-
-		config := fmt.Sprintf(`
-
-			resource "github_actions_organization_permissions" "test" {
-				allowed_actions = "%s"
-				enabled_repositories = "%s"
-			}
-		`, allowedActions, enabledRepositories)
-
-		check := resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions", allowedActions,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "enabled_repositories", enabledRepositories,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions_config.#", "0",
-			),
-		)
-
+	t.Run("selected_allowed_actions_unmanaged", func(t *testing.T) {
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
-					Config: config,
-					Check:  check,
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "selected"
+}`,
 				},
 			},
 		})
 	})
 
-	t.Run("test setting of organization enabled repositories", func(t *testing.T) {
-		allowedActions := "all"
-		enabledRepositories := "selected"
-		githubOwnedAllowed := true
-		verifiedAllowed := true
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		randomID2 := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		repoName := fmt.Sprintf("%srepo-act-org-perm-%s", testResourcePrefix, randomID)
-		repoName2 := fmt.Sprintf("%srepo-act-org-perm-%s", testResourcePrefix, randomID2)
-
-		config := fmt.Sprintf(`
-			resource "github_repository" "test" {
-				name        = "%[1]s"
-				description = "Terraform acceptance tests %[1]s"
-				topics			= ["terraform", "testing"]
-			}
-
-			resource "github_repository" "test2" {
-				name        = "%[2]s"
-				description = "Terraform acceptance tests %[2]s"
-				topics			= ["terraform", "testing"]
-			}
-
-			resource "github_actions_organization_permissions" "test" {
-				allowed_actions = "%s"
-				enabled_repositories = "%s"
-				enabled_repositories_config {
-					repository_ids       = [github_repository.test.repo_id, github_repository.test2.repo_id]
-				}
-			}
-		`, repoName, repoName2, allowedActions, enabledRepositories, githubOwnedAllowed, verifiedAllowed)
-
-		check := resource.ComposeTestCheckFunc(
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "allowed_actions", allowedActions,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "enabled_repositories", enabledRepositories,
-			),
-			resource.TestCheckResourceAttr(
-				"github_actions_organization_permissions.test", "enabled_repositories_config.#", "1",
-			),
-		)
-
+	t.Run("disabled_actions", func(t *testing.T) {
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
-					Config: config,
-					Check:  check,
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "none"
+
+  allowed_actions = "all"
+}`,
+					ExpectError: regexp.MustCompile(regexp.QuoteMeta("allowed_actions is only valid when enabled_repositories is set to all or selected")),
+				},
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "none"
+}`,
+				},
+			},
+		})
+	})
+
+	t.Run("sha_pinning_can_be_disabled", func(t *testing.T) {
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "all"
+
+  sha_pinning_required = true
+}`,
+				},
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "all"
+
+  sha_pinning_required = false
+}`,
+				},
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "all"
+
+  sha_pinning_required = true
+}`,
+				},
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "all"
+}`,
+				},
+			},
+		})
+	})
+
+	t.Run("sha_pinning_can_be_enabled", func(t *testing.T) {
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "all"
+}`,
+				},
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "all"
+
+  sha_pinning_required = true
+}`,
+				},
+			},
+		})
+	})
+
+	t.Run("invalid_repository_config_set", func(t *testing.T) {
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  enabled_repositories_config {
+    repository_ids = []
+  }
+
+  allowed_actions = "all"
+}`,
+					ExpectError: regexp.MustCompile(regexp.QuoteMeta("enabled_repositories_config is only valid when enabled_repositories is set to selected")),
+				},
+			},
+		})
+	})
+
+	t.Run("invalid_actions_config_set", func(t *testing.T) {
+		resource.Test(t, resource.TestCase{
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: `
+resource "github_actions_organization_permissions" "test" {
+  enabled_repositories = "all"
+
+  allowed_actions = "all"
+
+  allowed_actions_config {
+    github_owned_allowed = true
+    patterns_allowed     = ["actions/cache@*", "actions/checkout@*"]
+    verified_allowed     = true
+  }
+}`,
+					ExpectError: regexp.MustCompile(regexp.QuoteMeta("allowed_actions_config is only valid when allowed_actions is set to selected")),
 				},
 			},
 		})

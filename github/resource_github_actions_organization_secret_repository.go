@@ -2,16 +2,23 @@ package github
 
 import (
 	"context"
-	"log"
 	"strconv"
 
-	"github.com/google/go-github/v85/github"
+	"github.com/google/go-github/v92/github"
+	"github.com/hashicorp/terraform-plugin-log/tflog"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/diag"
 	"github.com/hashicorp/terraform-plugin-sdk/v2/helper/schema"
 )
 
 func resourceGithubActionsOrganizationSecretRepository() *schema.Resource {
 	return &schema.Resource{
+		CreateContext: resourceGithubActionsOrganizationSecretRepositoryCreate,
+		ReadContext:   resourceGithubActionsOrganizationSecretRepositoryRead,
+		DeleteContext: resourceGithubActionsOrganizationSecretRepositoryDelete,
+		Importer: &schema.ResourceImporter{
+			StateContext: resourceGithubActionsOrganizationSecretRepositoryImport,
+		},
+
 		Schema: map[string]*schema.Schema{
 			"secret_name": {
 				Type:             schema.TypeString,
@@ -27,38 +34,25 @@ func resourceGithubActionsOrganizationSecretRepository() *schema.Resource {
 				Description: "The repository ID that can access the organization secret.",
 			},
 		},
-
-		CreateContext: resourceGithubActionsOrganizationSecretRepositoryCreate,
-		ReadContext:   resourceGithubActionsOrganizationSecretRepositoryRead,
-		DeleteContext: resourceGithubActionsOrganizationSecretRepositoryDelete,
-		Importer: &schema.ResourceImporter{
-			StateContext: resourceGithubActionsOrganizationSecretRepositoryImport,
-		},
 	}
 }
 
 func resourceGithubActionsOrganizationSecretRepositoryCreate(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
+	meta, _ := m.(*Owner)
+
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
+	}
+
+	secretName, _ := d.Get("secret_name").(string)
+	repoIDInt, _ := d.Get("repository_id").(int)
+	repoID := int64(repoIDInt)
+
+	if _, err := meta.v3client.Actions.AddSelectedRepoToOrgSecret(ctx, meta.name, secretName, repoID); err != nil {
 		return diag.FromErr(err)
 	}
 
-	meta := m.(*Owner)
-	client := meta.v3client
-	owner := meta.name
-
-	secretName := d.Get("secret_name").(string)
-	repoID := d.Get("repository_id").(int)
-
-	repository := &github.Repository{
-		ID: new(int64(repoID)),
-	}
-
-	_, err := client.Actions.AddSelectedRepoToOrgSecret(ctx, owner, secretName, repository)
-	if err != nil {
-		return diag.FromErr(err)
-	}
-
-	id, err := buildID(secretName, strconv.Itoa(repoID))
+	id, err := buildID(secretName, strconv.Itoa(repoIDInt))
 	if err != nil {
 		return diag.FromErr(err)
 	}
@@ -68,62 +62,44 @@ func resourceGithubActionsOrganizationSecretRepositoryCreate(ctx context.Context
 }
 
 func resourceGithubActionsOrganizationSecretRepositoryRead(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta := m.(*Owner)
-	client := meta.v3client
-	owner := meta.name
+	secretName, _ := d.Get("secret_name").(string)
+	repoIDInt, _ := d.Get("repository_id").(int)
+	repoID := int64(repoIDInt)
 
-	secretName := d.Get("secret_name").(string)
-	repoID := int64(d.Get("repository_id").(int))
-
-	opt := &github.ListOptions{
-		PerPage: maxPerPage,
-	}
-
-	for {
-		repos, resp, err := client.Actions.ListSelectedReposForOrgSecret(ctx, owner, secretName, opt)
+	for repo, err := range meta.v3client.Actions.ListSelectedReposForOrgSecretIter(ctx, meta.name, secretName, &github.ListOptions{PerPage: meta.maxPerPage}) {
 		if err != nil {
 			return diag.FromErr(err)
 		}
 
-		for _, repo := range repos.Repositories {
-			if repo.GetID() == repoID {
-				return nil
-			}
+		if repo.GetID() == repoID {
+			return nil
 		}
-
-		if resp.NextPage == 0 {
-			break
-		}
-		opt.Page = resp.NextPage
 	}
 
-	log.Printf("[INFO] Removing secret repository association %s from state because it no longer exists in GitHub", d.Id())
+	tflog.Info(ctx, "Removing secret repository association from state because it no longer exists in GitHub", map[string]any{"secret_name": secretName, "repository_id": repoIDInt})
 	d.SetId("")
 
 	return nil
 }
 
 func resourceGithubActionsOrganizationSecretRepositoryDelete(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
-	if err := checkOrganization(m); err != nil {
-		return diag.FromErr(err)
+	meta, _ := m.(*Owner)
+
+	if ok, diags := checkOrganizationOK(meta); !ok {
+		return diags
 	}
 
-	meta := m.(*Owner)
-	client := meta.v3client
-	owner := meta.name
+	secretName, _ := d.Get("secret_name").(string)
+	repoIDInt, _ := d.Get("repository_id").(int)
+	repoID := int64(repoIDInt)
 
-	secretName := d.Get("secret_name").(string)
-	repoID := d.Get("repository_id").(int)
-
-	repository := &github.Repository{
-		ID: new(int64(repoID)),
-	}
-	_, err := client.Actions.RemoveSelectedRepoFromOrgSecret(ctx, owner, secretName, repository)
-	if err != nil {
+	if _, err := meta.v3client.Actions.RemoveSelectedRepoFromOrgSecret(ctx, meta.name, secretName, repoID); err != nil {
 		return diag.FromErr(err)
 	}
 

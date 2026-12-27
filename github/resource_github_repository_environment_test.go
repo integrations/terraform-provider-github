@@ -3,6 +3,8 @@ package github
 import (
 	"fmt"
 	"regexp"
+	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/acctest"
@@ -13,7 +15,11 @@ import (
 )
 
 func TestAccGithubRepositoryEnvironment(t *testing.T) {
+	t.Parallel()
+
 	t.Run("create", func(t *testing.T) {
+		t.Parallel()
+
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		repoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
 		envName := "test"
@@ -70,6 +76,8 @@ resource "github_repository_environment" "test" {
 	})
 
 	t.Run("create_with_id_separator_in_name", func(t *testing.T) {
+		t.Parallel()
+
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		repoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
 
@@ -100,6 +108,8 @@ resource "github_repository_environment" "test" {
 	})
 
 	t.Run("update_to_remove_reviewers", func(t *testing.T) {
+		t.Parallel()
+
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		repoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
 		envName := "test"
@@ -153,6 +163,7 @@ resource "github_repository_environment" "test" {
 					Config: config,
 					ConfigStateChecks: []statecheck.StateCheck{
 						statecheck.ExpectKnownValue("github_repository_environment.test", tfjsonpath.New("repository_id"), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue("github_repository_environment.test", tfjsonpath.New("reviewers"), knownvalue.ListSizeExact(1)),
 					},
 				},
 				{
@@ -165,7 +176,78 @@ resource "github_repository_environment" "test" {
 		})
 	})
 
+	t.Run("update_to_add_reviewers", func(t *testing.T) {
+		t.Parallel()
+
+		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
+		repoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
+		envName := "test"
+
+		preConfig := fmt.Sprintf(`
+resource "github_team" "test" {
+	name        = "%[1]s"
+	description = "test"
+	privacy     = "closed"
+}
+
+resource "github_repository" "test" {
+	name      = "%[1]s"
+	visibility = "public"
+}
+
+resource "github_team_repository" "test" {
+	team_id    = github_team.test.id
+	repository = github_repository.test.name
+	permission = "pull"
+}
+`, repoName)
+
+		config := fmt.Sprintf(`
+%s
+
+resource "github_repository_environment" "test" {
+	repository  = github_repository.test.name
+	environment = "%s"
+}
+`, preConfig, envName)
+
+		configUpdated := fmt.Sprintf(`
+%s
+
+resource "github_repository_environment" "test" {
+	repository  = github_repository.test.name
+	environment = "%s"
+
+	reviewers {
+		teams = [github_team_repository.test.team_id]
+	}
+}
+`, preConfig, envName)
+
+		resource.Test(t, resource.TestCase{
+			PreCheck:          func() { skipUnlessHasOrgs(t) },
+			ProviderFactories: providerFactories,
+			Steps: []resource.TestStep{
+				{
+					Config: config,
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository_environment.test", tfjsonpath.New("repository_id"), knownvalue.NotNull()),
+						statecheck.ExpectKnownValue("github_repository_environment.test", tfjsonpath.New("reviewers"), knownvalue.ListSizeExact(0)),
+					},
+				},
+				{
+					Config: configUpdated,
+					ConfigStateChecks: []statecheck.StateCheck{
+						statecheck.ExpectKnownValue("github_repository_environment.test", tfjsonpath.New("reviewers"), knownvalue.ListSizeExact(1)),
+					},
+				},
+			},
+		})
+	})
+
 	t.Run("import", func(t *testing.T) {
+		t.Parallel()
+
 		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
 		repoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
 
@@ -202,62 +284,35 @@ resource "github_repository_environment" "test" {
 	})
 
 	t.Run("errors_with_more_than_six_reviewers", func(t *testing.T) {
-		if len(testAccConf.testOrgUser) == 0 {
-			t.Skip("skipping test that requires GH_TEST_ORG_USER env var to be set")
+		t.Parallel()
+
+		skipUnlessHasOrgs(t)
+		skipUnlessHasOrgUser1(t)
+
+		repo := mustCreateTestRepository(t)
+		user := mustGetUser(t, testAccConf.testOrgUser1)
+		mustAddRepositoryCollaborator(t, repo, user.GetLogin())
+
+		teamIDs := make([]string, 0, 6)
+		for range 6 {
+			team := mustCreateTestTeam(t)
+			mustAddRepositoryToTeam(t, team, repo)
+			teamIDs = append(teamIDs, strconv.FormatInt(team.GetID(), 10))
 		}
 
-		randomID := acctest.RandStringFromCharSet(5, acctest.CharSetAlphaNum)
-		repoName := fmt.Sprintf("%s%s", testResourcePrefix, randomID)
-
 		config := fmt.Sprintf(`
-locals {
-	team_count = 6
-}
-
-data "github_user" "org" {
-	username = "%s"
-}
-
-resource "github_team" "test" {
-	count = local.team_count
-
-	name        = "%[1]s-${count.index}"
-	description = "test"
-	privacy     = "closed"
-}
-
-resource "github_repository" "test" {
-	name      = "%[1]s"
-	visibility = "public"
-}
-
-resource "github_team_repository" "test" {
-	count = local.team_count
-
-	team_id    = github_team.test[count.index].id
-	repository = github_repository.test.name
-	permission = "pull"
-}
-
-resource "github_repository_collaborator" "test_repo_collaborator" {
-	repository = github_repository.test.name
-	username   = data.github_user.org.login
-	permission = "push"
-}
-
 resource "github_repository_environment" "test" {
-	repository  = github_repository.test.name
-	environment = "test"
+  repository  = "%s"
+  environment = "test"
 
-	reviewers {
-		teams = github_team_repository.test[*].team_id
-		users = [data.github_user.org.id]
-	}
+  reviewers {
+    teams = [%s]
+    users = [%d]
+  }
 }
-`, testAccConf.testOrgUser, repoName)
+`, repo.GetName(), strings.Join(teamIDs, ", "), user.GetID())
 
 		resource.Test(t, resource.TestCase{
-			PreCheck:          func() { skipUnlessHasOrgs(t) },
 			ProviderFactories: providerFactories,
 			Steps: []resource.TestStep{
 				{
